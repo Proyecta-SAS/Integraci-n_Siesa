@@ -16,12 +16,25 @@ def main():
     sub = parser.add_subparsers(dest="command", required=True)
     user = sub.add_parser("create-user")
     user.add_argument("--email", required=True)
+    sso = sub.add_parser("authorize-sso", help="Autoriza el ingreso con Avanzar Services para un correo")
+    sso.add_argument("--email", required=True)
+    off = sub.add_parser("deactivate-user", help="Retira el acceso y cierra las sesiones de un usuario")
+    off.add_argument("--email", required=True)
     sub.add_parser("hash-password")
     sub.add_parser("recover")
     args = parser.parse_args()
     root = Path(__file__).resolve().parent.parent
     load_env_file(root / ".env", override=True)
-    if args.command in {"hash-password", "create-user"}:
+    if args.command in {"authorize-sso", "deactivate-user"}:
+        db = Database.from_env()
+        db.initialize()
+        if args.command == "authorize-sso":
+            created = Auth(db).authorize_sso_user(args.email)
+            print("Acceso autorizado" if created else "La cuenta ya existia; queda activa")
+        else:
+            Auth(db).deactivate_user(args.email)
+            print("Acceso retirado")
+    elif args.command in {"hash-password", "create-user"}:
         password = getpass.getpass("Contraseña (minimo 12 caracteres): ")
         if password != getpass.getpass("Repetir contraseña: "):
             raise SystemExit("Las contraseñas no coinciden")

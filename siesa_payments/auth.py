@@ -10,6 +10,7 @@ from http.cookies import SimpleCookie
 from uuid import uuid4
 
 from .database import Database
+from .oidc import AccessDenied
 
 COOKIE = "siesa_session"
 SESSION_SECONDS = 8 * 60 * 60
@@ -109,11 +110,77 @@ class Auth:
                     (account_key, now))
                 return None
             conn.execute("DELETE FROM login_failures WHERE account_key=?", (account_key,))
-            conn.execute("DELETE FROM app_sessions WHERE expires_at<=?", (now,))
-            token, csrf = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
-            conn.execute("INSERT INTO app_sessions(token_hash,user_id,csrf_token,expires_at,created_at) VALUES(?,?,?,?,?)",
-                         (digest_token(token), user["id"], csrf, now + SESSION_SECONDS, now))
-            return {"token": token, "csrf_token": csrf, "user": {"id": user["id"], "email": user["email"]}}
+            return self._open_session(conn, user)
+
+    @staticmethod
+    def _open_session(conn, user):
+        now = int(time.time())
+        conn.execute("DELETE FROM app_sessions WHERE expires_at<=?", (now,))
+        token, csrf = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
+        conn.execute("INSERT INTO app_sessions(token_hash,user_id,csrf_token,expires_at,created_at) VALUES(?,?,?,?,?)",
+                     (digest_token(token), user["id"], csrf, now + SESSION_SECONDS, now))
+        return {"token": token, "csrf_token": csrf, "user": {"id": user["id"], "email": user["email"]}}
+
+    def sso_session(self, issuer: str, subject: str, email):
+        """Open a session for a validated Keycloak identity.
+
+        The identity is always resolved by issuer + subject. The verified e-mail is only
+        used the first time, to link an existing, active Siesa account; no account or
+        permission is ever created here.
+        """
+        # The transaction wraps any exception as DatabaseUnavailable, so a denial is
+        # decided inside (returning None) and raised only after it closes.
+        with self.db.transaction() as conn:
+            session = self._sso_session(conn, issuer, subject, email)
+        if session is None:
+            raise AccessDenied("Tu cuenta de Avanzar no tiene acceso a Siesa. Solicita la autorizacion al administrador.")
+        return session
+
+    def _sso_session(self, conn, issuer, subject, email):
+        link = conn.execute("SELECT user_id FROM user_identities WHERE issuer=? AND subject=?", (issuer, subject)).fetchone()
+        if link:
+            user = conn.execute("SELECT * FROM app_users WHERE id=?", (link["user_id"],)).fetchone()
+        else:
+            try:
+                email = normalize_email(email or "")
+            except ValueError:
+                return None
+            user = conn.execute("SELECT * FROM app_users WHERE email=?", (email,)).fetchone()
+            if not user or not user["active"]:
+                return None
+            # One Keycloak identity per account: an e-mail reused by another
+            # subject never takes over an account that is already linked.
+            if conn.execute("SELECT 1 FROM user_identities WHERE issuer=? AND user_id=?", (issuer, user["id"])).fetchone():
+                return None
+            conn.execute("INSERT INTO user_identities(issuer,subject,user_id,created_at) VALUES(?,?,?,?)",
+                         (issuer, subject, user["id"], int(time.time())))
+        if not user or not user["active"]:
+            return None
+        return self._open_session(conn, user)
+
+    def authorize_sso_user(self, email):
+        """Authorize an Avanzar account (by its e-mail) without a local password."""
+        email = normalize_email(email)
+        if "@" not in email:
+            raise ValueError("Use el correo de la cuenta Avanzar")
+        with self.db.transaction() as conn:
+            user = conn.execute("SELECT id FROM app_users WHERE email=?", (email,)).fetchone()
+            if user:
+                conn.execute("UPDATE app_users SET active=1 WHERE id=?", (user["id"],))
+                return False
+            # "!" is not a valid PBKDF2 hash, so this account can never use the password form.
+            conn.execute("INSERT INTO app_users(id,email,password_hash,created_at) VALUES(?,?,?,?)",
+                         (uuid4().hex, email, "!sso", int(time.time())))
+            return True
+
+    def deactivate_user(self, email):
+        email = normalize_email(email)
+        with self.db.transaction() as conn:
+            user = conn.execute("SELECT id FROM app_users WHERE email=?", (email,)).fetchone()
+            if not user:
+                raise ValueError("Usuario no encontrado")
+            conn.execute("UPDATE app_users SET active=0 WHERE id=?", (user["id"],))
+            conn.execute("DELETE FROM app_sessions WHERE user_id=?", (user["id"],))
 
     def session(self, cookie_header: str):
         try:

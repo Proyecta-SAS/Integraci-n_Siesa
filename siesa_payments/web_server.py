@@ -25,6 +25,8 @@ from .application import Application
 from .auth import COOKIE, SESSION_SECONDS
 from .database import DatabaseUnavailable
 from .alegra import AlegraError
+from .oidc import STATE_COOKIE, STATE_COOKIE_PATH, LOGIN_SECONDS, AccessDenied, OIDCError, frame_ancestors
+from html import escape
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -382,10 +384,12 @@ class AppHandler(BaseHTTPRequestHandler):
             raise DatabaseUnavailable("La aplicacion aun no esta preparada")
         return APPLICATION
 
-    def _redirect(self, target):
+    def _redirect(self, target, cookies=()):
         self.send_response(HTTPStatus.SEE_OTHER.value)
         self.send_header("Location", target)
         self.send_header("Cache-Control", "no-store")
+        for cookie in cookies:
+            self.send_header("Set-Cookie", cookie)
         self.send_header("Content-Length", "0")
         self.end_headers()
 
@@ -433,16 +437,75 @@ class AppHandler(BaseHTTPRequestHandler):
         self._json({"ok": True, "user": result["user"], "csrf_token": result["csrf_token"]},
                    headers={"Set-Cookie": self._session_cookie(result["token"], SESSION_SECONDS)})
 
-    def _session_cookie(self, token, max_age):
+    def _session_cookie(self, token, max_age, name=COOKIE, path="/"):
         cookie = SimpleCookie()
-        cookie[COOKIE] = token
-        cookie[COOKIE]["path"] = "/"
-        cookie[COOKIE]["httponly"] = True
-        cookie[COOKIE]["samesite"] = "Lax"
-        cookie[COOKIE]["max-age"] = max_age
+        cookie[name] = token
+        cookie[name]["path"] = path
+        cookie[name]["httponly"] = True
+        # Lax works inside the portal iframe: portal and Siesa share avanzarsoluciones.com (same site).
+        cookie[name]["samesite"] = "Lax"
+        cookie[name]["max-age"] = max_age
         if os.getenv("SIESA_ENV", "qa").lower() in {"prod", "production"}:
-            cookie[COOKIE]["secure"] = True
+            cookie[name]["secure"] = True
         return cookie.output(header="").strip()
+
+    def _sso_page(self, status, title, message):
+        body = (f'<!doctype html><html lang="es"><head><meta charset="utf-8">'
+                f'<meta name="viewport" content="width=device-width, initial-scale=1"><title>{escape(title)}</title>'
+                f'<link rel="stylesheet" href="/styles.css"></head><body class="app-ui"><main class="acceso">'
+                f'<section class="acceso__tarjeta"><h1 class="bloque__titulo">{escape(title)}</h1>'
+                f'<p class="bloque__sub">{escape(message)}</p>'
+                f'<p class="login-help"><a href="/login">Volver al inicio de sesion</a></p></section></main></body></html>').encode()
+        self.send_response(status.value)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Security-Policy", self._csp())
+        self.send_header("Set-Cookie", self._session_cookie("", 0, STATE_COOKIE, STATE_COOKIE_PATH))
+        self.end_headers()
+        self.wfile.write(body)
+
+    @staticmethod
+    def _csp():
+        return ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
+                f"frame-ancestors {frame_ancestors()}; base-uri 'self'; form-action 'self'")
+
+    def _sso_begin(self, destination):
+        sso = self._app().sso
+        if sso is None or (destination == "portal" and not sso.config.portal_return_url):
+            self._sso_page(HTTPStatus.NOT_FOUND, "Ingreso con Avanzar no disponible",
+                           "El inicio de sesion con Avanzar Services aun no esta configurado.")
+            return
+        try:
+            url, browser = sso.begin(destination)
+        except OIDCError as exc:
+            self._sso_page(HTTPStatus.BAD_GATEWAY, "No fue posible iniciar sesion", str(exc))
+            return
+        self._redirect(url, [self._session_cookie(browser, LOGIN_SECONDS, STATE_COOKIE, STATE_COOKIE_PATH)])
+
+    def _sso_callback(self, parsed):
+        sso = self._app().sso
+        if sso is None:
+            self._sso_page(HTTPStatus.NOT_FOUND, "Ingreso con Avanzar no disponible",
+                           "El inicio de sesion con Avanzar Services aun no esta configurado.")
+            return
+        try:
+            result, destination = sso.complete(parse_qs(parsed.query), self.headers.get("Cookie", ""))
+        except AccessDenied as exc:
+            self._sso_page(HTTPStatus.FORBIDDEN, "Acceso denegado", str(exc))
+            return
+        except OIDCError as exc:
+            self._sso_page(HTTPStatus.BAD_REQUEST, "No fue posible iniciar sesion", str(exc))
+            return
+        auth = self._app().auth
+        previous = auth.session(self.headers.get("Cookie", ""))
+        if previous:
+            auth.logout(previous)
+        self._redirect(sso.destination_url(destination), [
+            self._session_cookie(result["token"], SESSION_SECONDS),
+            self._session_cookie("", 0, STATE_COOKIE, STATE_COOKIE_PATH),
+        ])
 
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
@@ -452,6 +515,18 @@ class AppHandler(BaseHTTPRequestHandler):
                 if APPLICATION is not None:
                     APPLICATION.db.ping()
                 self._json({"ok": True, "service": "activadores-siesa", "version": __version__})
+                return
+            if parsed.path == "/portal/login":
+                self._sso_begin("portal")
+                return
+            if parsed.path == "/auth/sso":
+                self._sso_begin("siesa")
+                return
+            if parsed.path == "/auth/callback":
+                self._sso_callback(parsed)
+                return
+            if parsed.path == "/api/auth/options":
+                self._json({"ok": True, "sso": self._app().sso is not None})
                 return
             public = {"/login", "/login.html", "/login.js", "/styles.css", "/logo_avanzar_mark.svg", "/assets/avanzar-logo-color.svg"}
             if parsed.path in public:
@@ -591,7 +666,7 @@ class AppHandler(BaseHTTPRequestHandler):
         if target.suffix == ".html":
             self.send_header("Cache-Control", "no-store")
             self.send_header("Referrer-Policy", "same-origin")
-            self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
+            self.send_header("Content-Security-Policy", self._csp())
         self.end_headers()
         self.wfile.write(body)
 

@@ -246,6 +246,9 @@ Checklist minimo:
 
 ## Acceso privado y base de datos
 
+El ingreso con Avanzar Services (Keycloak) y la apertura dentro del portal se
+describen en [SSO con Avanzar Services](docs/integracion_sso_avanzar.md).
+
 La interfaz y todas las API operativas requieren una sesion iniciada en `/login`.
 No existe registro publico. Las contrasenas se almacenan como hashes PBKDF2;
 la cookie de sesion es HttpOnly, SameSite y Secure en produccion. Las acciones

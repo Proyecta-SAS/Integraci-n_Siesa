@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0 - 2026-12-01
+
+- Integra el inicio de sesion con Avanzar Services (Keycloak, OIDC Authorization Code + PKCE S256) mediante `/portal/login`, `/auth/sso` y `/auth/callback`, con destino final fijo.
+- Valida state ligado al navegador, nonce, firma RS256 contra el JWKS, issuer, audiencia, expiracion y correo verificado; canjea el codigo con `client_secret_basic`.
+- Identifica a cada persona por issuer + sub; el correo verificado solo asocia una cuenta Siesa ya autorizada en el primer ingreso. No crea usuarios ni permisos.
+- Permite mostrar Siesa en iframe unicamente desde el origen de `PORTAL_RETURN_URL`.
+- Agrega los comandos `authorize-sso` y `deactivate-user`, y el boton "Ingresar con Avanzar Services" en la pantalla de login. El login con contrasena queda como respaldo del administrador.
+- Documenta la configuracion en docs/integracion_sso_avanzar.md. Las pruebas simulan Keycloak sin red ni credenciales reales.
+
 ## 0.3.1 - 2026-11-17
 
 - Separa Antiguo, Lidera, Alianza y Prosperar en paneles individuales: cada opción muestra únicamente la tarjeta de su cuenta y su nombre en el encabezado.

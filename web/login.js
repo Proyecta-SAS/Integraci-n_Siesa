@@ -1,4 +1,14 @@
 (() => {
+  const sso = document.querySelector('#ssoLogin');
+  fetch('/api/auth/options', { credentials: 'same-origin', cache: 'no-store' })
+    .then(response => response.json())
+    .then(data => {
+      if (!data.sso) return;
+      // Inside the Avanzar Services portal, sign in again through the portal itself.
+      if (window.top !== window.self) { sso.href = '/portal/login'; sso.target = '_top'; }
+      sso.hidden = false;
+    })
+    .catch(() => {});
   const form = document.querySelector('#loginForm');
   const button = document.querySelector('#loginButton');
   const error = document.querySelector('#loginError');

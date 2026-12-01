@@ -18,6 +18,12 @@ SCHEMA = (
     """CREATE TABLE IF NOT EXISTS app_sessions (
         token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES app_users(id),
         csrf_token TEXT NOT NULL, expires_at BIGINT NOT NULL, created_at BIGINT NOT NULL)""",
+    """CREATE TABLE IF NOT EXISTS user_identities (
+        issuer TEXT NOT NULL, subject TEXT NOT NULL, user_id TEXT NOT NULL REFERENCES app_users(id),
+        created_at BIGINT NOT NULL, PRIMARY KEY(issuer, subject), UNIQUE(issuer, user_id))""",
+    """CREATE TABLE IF NOT EXISTS oidc_logins (
+        state_hash TEXT PRIMARY KEY, browser_hash TEXT NOT NULL, code_verifier TEXT NOT NULL,
+        nonce TEXT NOT NULL, destination TEXT NOT NULL, expires_at BIGINT NOT NULL)""",
     """CREATE TABLE IF NOT EXISTS login_failures (
         account_key TEXT PRIMARY KEY, failures INTEGER NOT NULL, window_started BIGINT NOT NULL)""",
     """CREATE TABLE IF NOT EXISTS ledger_events (
