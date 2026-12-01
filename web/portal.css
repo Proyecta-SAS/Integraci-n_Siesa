@@ -23,3 +23,4 @@
 @media(min-width:901px){.app-ui.lateral-colapsado .lateral__identidad{display:none}}
 
 .app-ui .lateral__identidad .lateral__logo{width:172px;height:47px}
+.en-portal .app-ui .chip-usuario{display:none}
