@@ -152,6 +152,19 @@ class AuthenticationHTTPTests(TestCase):
         self.assertEqual(json.loads(raw)['total'], 0)
         self.assertEqual(self.request('GET', '/pagina-inexistente', cookie=cookie)[0], 404)
 
+    def test_portal_logout_is_get_idempotent_and_embeddable(self):
+        cookie, _ = self.login()
+        with patch.dict('os.environ', {'PORTAL_RETURN_URL': 'https://services.avanzarsoluciones.com/?abrir=SIESA'}):
+            status, headers, _ = self.request('GET', '/logout', cookie=cookie)
+        self.assertEqual(status, 200)
+        self.assertIn('Max-Age=0', headers['Set-Cookie'])
+        self.assertIn('frame-ancestors https://services.avanzarsoluciones.com', headers['Content-Security-Policy'])
+        self.assertNotIn('X-Frame-Options', headers)
+        self.assertEqual(headers['Cache-Control'], 'no-store')
+        self.assertEqual(self.request('GET', '/api/history', cookie=cookie)[0], 401)
+        self.assertEqual(self.request('GET', '/logout', cookie=cookie)[0], 200)
+        self.assertEqual(self.request('GET', '/logout')[0], 200)
+
     def test_login_rejects_cross_origin_and_sql_injection(self):
         credentials = {'email': EMAIL, 'password': PASSWORD}
         self.assertEqual(self.request('POST', '/api/auth/login', credentials, origin='https://evil.example')[0], 403)

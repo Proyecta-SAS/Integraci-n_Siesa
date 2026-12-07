@@ -12,6 +12,7 @@ respaldo del administrador.
 | `GET /auth/sso` | Mismo login; al terminar entra a `/resumen`. |
 | `GET /auth/callback` | Retorno de Keycloak. Unica URL registrada en el cliente. |
 | `GET /api/auth/options` | Indica a la pantalla de login si se muestra "Ingresar con Avanzar Services". |
+| `GET /logout` | Cierre de sesion local para el cierre global del portal (Guia de integracion, Paso 5). |
 
 El destino final se fija en el servidor al iniciar el login y nunca se toma de un
 parametro de la URL.
@@ -59,6 +60,30 @@ reactiva una existente. `deactivate-user` retira el acceso y cierra sus sesiones
 (`https://services.avanzarsoluciones.com`). Sin esa variable vuelve a `'none'`.
 La cookie de sesion sigue con `SameSite=Lax`: el portal y Siesa estan bajo
 `avanzarsoluciones.com` (mismo sitio), por lo que se envia dentro del iframe.
+
+## Cierre de sesion global (Paso 5 de la guia del portal)
+
+Cuando la persona presiona "Cerrar sesion" en el portal, este carga en un iframe
+oculto la URL de cierre local de cada aplicacion y despues cierra su propia
+sesion y la de Keycloak.
+
+URL de Siesa: `https://siesa.avanzarsoluciones.com/logout` (produccion; en otros
+ambientes, la misma ruta `/logout` sobre el dominio del ambiente).
+
+Cumple el estandar del portal:
+
+- `GET` sin confirmacion ni pantallas intermedias; responde 200 con una pagina
+  minima.
+- Borra unicamente la sesion local (elimina el registro en `app_sessions` y la
+  cookie `siesa_session`). No toca la sesion de Keycloak ni redirige a su login.
+- Idempotente: sin sesion activa responde igual, sin error.
+- Se puede cargar en iframe desde el origen de `PORTAL_RETURN_URL` (misma CSP
+  `frame-ancestors` del resto de la aplicacion; no se envia `X-Frame-Options`).
+- Solo consulta la base local, muy por debajo de los 2 segundos exigidos.
+- Es `GET` sin CSRF a proposito: el portal no tiene un token ligado a la sesion
+  de Siesa. El riesgo se limita a que un tercero fuerce un cierre de sesion.
+
+El boton interno "Salir" sigue usando `POST /api/auth/logout` con CSRF.
 
 ## Variables en Railway
 

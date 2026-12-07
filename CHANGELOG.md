@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.1 - 2026-12-07
+
+- Agrega `GET /logout` para el cierre de sesion global de Avanzar Services (Guia de integracion, Paso 5): borra solo la sesion local y su cookie, es idempotente, responde sin confirmacion y se puede cargar en iframe desde el origen del portal. No cierra la sesion de Keycloak ni redirige a su login.
+- El boton interno "Salir" conserva `POST /api/auth/logout` con CSRF. Documenta la URL y el estandar en docs/integracion_sso_avanzar.md.
+
 ## 0.4.0 - 2026-12-01
 
 - Integra el inicio de sesion con Avanzar Services (Keycloak, OIDC Authorization Code + PKCE S256) mediante `/portal/login`, `/auth/sso` y `/auth/callback`, con destino final fijo.

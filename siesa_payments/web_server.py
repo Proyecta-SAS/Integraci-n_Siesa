@@ -466,6 +466,30 @@ class AppHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _portal_logout(self):
+        """Local logout for the Avanzar Services global sign-out (integration guide, step 5).
+
+        GET without CSRF on purpose: the portal loads this URL in a hidden iframe,
+        where no session-bound token is available, so it must work with only the
+        cookie and respond the same when there is no session. It deletes only the
+        local session; closing Keycloak's is the portal's job (no redirect here).
+        """
+        auth = self._app().auth
+        session = auth.session(self.headers.get("Cookie", ""))
+        if session:
+            auth.logout(session)
+        body = ('<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Sesion cerrada</title></head>'
+                '<body><p>La sesion de Siesa quedo cerrada.</p></body></html>').encode()
+        self.send_response(HTTPStatus.OK.value)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Security-Policy", self._csp())
+        self.send_header("Set-Cookie", self._session_cookie("", 0))
+        self.end_headers()
+        self.wfile.write(body)
+
     @staticmethod
     def _csp():
         return ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
@@ -527,6 +551,9 @@ class AppHandler(BaseHTTPRequestHandler):
                 return
             if parsed.path == "/api/auth/options":
                 self._json({"ok": True, "sso": self._app().sso is not None})
+                return
+            if parsed.path == "/logout":
+                self._portal_logout()
                 return
             public = {"/login", "/login.html", "/login.js", "/styles.css", "/logo_avanzar_mark.svg", "/assets/avanzar-logo-color.svg"}
             if parsed.path in public:
