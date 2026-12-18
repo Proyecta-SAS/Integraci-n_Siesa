@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.1 - 2026-12-18
+
+- El modulo Usuarios crea cuentas con nombre, correo y contrasena (obligatorios; contrasena de 12 a 256 caracteres, escrita dos veces). La persona entra en /login con correo y contrasena y, si tiene cuenta en Avanzar Services con ese correo, tambien desde el portal.
+- La lista muestra el nombre; las cuentas anteriores aparecen como "Sin nombre". La columna se agrega sola al iniciar.
+- La cuenta superadmin@avanzarsoluciones.com del portal es administradora en Siesa en cada arranque (se crea si no existe). `SIESA_ADMIN_EMAILS` reemplaza esa lista.
+
 ## 0.5.0 - 2026-12-18
 
 - Agrega los roles administrador y usuario. La cuenta inicial es administradora; en una base existente, si no hay ningun administrador activo, el arranque promueve solo a la cuenta inicial.

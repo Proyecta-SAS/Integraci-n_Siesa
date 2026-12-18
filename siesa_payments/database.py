@@ -15,7 +15,7 @@ SCHEMA = (
     """CREATE TABLE IF NOT EXISTS app_users (
         id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL,
         active INTEGER NOT NULL DEFAULT 1, created_at BIGINT NOT NULL,
-        role TEXT NOT NULL DEFAULT 'usuario', last_login_at BIGINT)""",
+        role TEXT NOT NULL DEFAULT 'usuario', last_login_at BIGINT, name TEXT NOT NULL DEFAULT '')""",
     """CREATE TABLE IF NOT EXISTS app_sessions (
         token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES app_users(id),
         csrf_token TEXT NOT NULL, expires_at BIGINT NOT NULL, created_at BIGINT NOT NULL)""",
@@ -57,6 +57,7 @@ SCHEMA = (
 ADDED_COLUMNS = (
     ("app_users", "role", "TEXT NOT NULL DEFAULT 'usuario'"),
     ("app_users", "last_login_at", "BIGINT"),
+    ("app_users", "name", "TEXT NOT NULL DEFAULT ''"),
 )
 
 
