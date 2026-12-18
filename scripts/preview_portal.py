@@ -72,6 +72,7 @@ def main():
     state = ROOT / '.state' / 'portal-preview'
     state.mkdir(parents=True, exist_ok=True)
     os.environ['SIESA_ENV'] = 'qa'
+    os.environ['SIESA_ADMIN_EMAILS'] = ''
     os.environ['SIESA_STATE_FILE'] = str(state / 'send-state.json')
     os.environ['SIESA_BOOTSTRAP_ADMIN_EMAIL'] = DEMO_EMAIL
     os.environ['SIESA_BOOTSTRAP_ADMIN_PASSWORD_HASH'] = password_hash(DEMO_PASSWORD)

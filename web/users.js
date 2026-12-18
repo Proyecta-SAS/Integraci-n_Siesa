@@ -32,9 +32,10 @@
     body.replaceChildren();
     for (const user of users) {
       const row = document.createElement('tr');
+      cell(row, user.name || 'Sin nombre');
       cell(row, user.email);
       badge(cell(row, ''), roles[user.role] || user.role, user.role === 'administrador' ? 'info' : '');
-      cell(row, user.access === 'contrasena' ? 'Contraseña local' : 'Cuenta Avanzar');
+      cell(row, user.access === 'contrasena' ? 'Correo y contraseña' : 'Solo Avanzar Services');
       const state = cell(row, '');
       if (!user.active) badge(state, 'Inactivo', 'novedad');
       else if (user.last_login_at) badge(state, 'Activo', 'ok');
@@ -47,7 +48,7 @@
       const row = document.createElement('tr');
       const empty = cell(row, 'No hay usuarios.');
       empty.className = 'tabla__vacio';
-      empty.colSpan = 6;
+      empty.colSpan = 7;
       body.append(row);
     }
   }
@@ -72,10 +73,27 @@
 
   form.addEventListener('submit', async event => {
     event.preventDefault();
+    const name = form.elements.name.value.trim().replace(/\s+/g, ' ');
     const email = form.elements.email.value.trim();
+    if (name.length < 2) {
+      say('Escribe el nombre de la persona.', 'error');
+      form.elements.name.focus();
+      return;
+    }
     if (!form.elements.email.checkValidity() || !email) {
       say('Escribe un correo válido.', 'error');
       form.elements.email.focus();
+      return;
+    }
+    const password = form.elements.password.value;
+    if (password.length < 12) {
+      say('La contraseña debe tener mínimo 12 caracteres.', 'error');
+      form.elements.password.focus();
+      return;
+    }
+    if (password !== form.elements.confirm.value) {
+      say('Las contraseñas no coinciden.', 'error');
+      form.elements.confirm.focus();
       return;
     }
     button.disabled = true;
@@ -84,9 +102,9 @@
       const data = await api('/api/users', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, role: form.elements.role.value }),
+        body: JSON.stringify({ name, email, password, role: form.elements.role.value }),
       });
-      say(`Listo: ${data.user.email} ya puede entrar con Avanzar Services.`, 'ok');
+      say(`Listo: ${data.user.name} ya puede entrar con ${data.user.email} y la contraseña que definiste.`, 'ok');
       form.reset();
       await load();
     } catch (error) {

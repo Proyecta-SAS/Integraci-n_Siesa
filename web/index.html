@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Avanzar | Siesa y Alegra</title>
     <link rel="stylesheet" href="/styles.css?v=20261112-login">
-    <link rel="stylesheet" href="/portal.css?v=20261218-usuarios">
+    <link rel="stylesheet" href="/portal.css?v=20261218-clave">
     <script src="/embed.js?v=20261201-portal"></script>
   </head>
   <body class="app-ui siesa-ui">
@@ -246,9 +246,12 @@
 <section class="workspace-page" id="usuarios" aria-labelledby="pageTitle" hidden>
   <section class="panel users-create">
     <h3>Crear usuario</h3>
-    <p class="campo__nota">La persona entra con su cuenta de Avanzar Services. En el portal también debe tener asignada la aplicación Integración Siesa.</p>
+    <p class="campo__nota">La persona entra en el inicio de sesión de Siesa con su correo y contraseña. Si tiene cuenta en Avanzar Services con ese mismo correo, también puede entrar desde el portal.</p>
     <form class="filtros" id="usersForm" novalidate>
-      <label class="campo users-email"><span>Correo de Avanzar</span><input name="email" type="email" maxlength="254" autocomplete="off" placeholder="persona@avanzarsoluciones.com" required></label>
+      <label class="campo users-name"><span>Nombre</span><input name="name" type="text" maxlength="120" autocomplete="off" placeholder="Nombre y apellido" required></label>
+      <label class="campo users-email"><span>Correo</span><input name="email" type="email" maxlength="254" autocomplete="off" placeholder="persona@avanzarsoluciones.com" required></label>
+      <label class="campo users-password"><span>Contraseña</span><input name="password" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="Mínimo 12 caracteres" required></label>
+      <label class="campo users-password"><span>Confirmar contraseña</span><input name="confirm" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="Repite la contraseña" required></label>
       <label class="campo"><span>Rol</span><select name="role"><option value="usuario">Usuario</option><option value="administrador">Administrador</option></select></label>
       <button class="boton boton--primario" id="usersCreateButton" type="submit">Crear usuario</button>
     </form>
@@ -257,8 +260,8 @@
   <p class="history-message" id="usersMessage" role="status">Consultando usuarios…</p>
   <div class="tabla-wrap">
     <table class="tabla users-table">
-      <thead><tr><th>Correo</th><th>Rol</th><th>Acceso</th><th>Estado</th><th>Creado</th><th>Último ingreso</th></tr></thead>
-      <tbody id="usersBody"><tr><td colspan="6" class="tabla__vacio">Sin consulta.</td></tr></tbody>
+      <thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Acceso</th><th>Estado</th><th>Creado</th><th>Último ingreso</th></tr></thead>
+      <tbody id="usersBody"><tr><td colspan="7" class="tabla__vacio">Sin consulta.</td></tr></tbody>
     </table>
   </div>
 </section>
@@ -277,7 +280,7 @@
     <script src="/app.js?v=20261112-login"></script>
     <script src="/history.js?v=20261112-login"></script>
     <script src="/alegra.js?v=20261117-cuentas"></script>
-    <script src="/users.js?v=20261218-usuarios"></script>
+    <script src="/users.js?v=20261218-clave"></script>
     <script src="/navigation.js?v=20261218-usuarios"></script>
 
   </body>

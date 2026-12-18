@@ -45,6 +45,14 @@ def normalize_email(email: str) -> str:
     return value
 
 
+def normalize_name(name) -> str:
+    """Person's name as shown in the user module: single spaces, 2 to 120 printable characters."""
+    value = " ".join(str(name or "").split())
+    if not 2 <= len(value) <= 120 or not value.isprintable():
+        raise ValueError("Escribe el nombre de la persona (entre 2 y 120 caracteres)")
+    return value
+
+
 def digest_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
@@ -87,6 +95,29 @@ class Auth:
             conn.execute("UPDATE app_users SET role=? WHERE id=?", (ADMIN, user["id"]))
             return True
 
+    def promote_admins(self, emails) -> list[str]:
+        """Make these accounts administrators on every start (SIESA_ADMIN_EMAILS).
+
+        An account that does not exist yet is created to sign in with Avanzar Services;
+        a deactivated one stays deactivated. Returns the e-mails that changed.
+        """
+        changed = []
+        for raw in emails:
+            if not str(raw).strip():
+                continue
+            email = normalize_email(raw)
+            with self.db.transaction() as conn:
+                user = conn.execute("SELECT id,role FROM app_users WHERE email=?", (email,)).fetchone()
+                if not user:
+                    # "!sso" is not a valid PBKDF2 hash: this account signs in only with Avanzar Services.
+                    conn.execute("INSERT INTO app_users(id,email,password_hash,created_at,role) VALUES(?,?,?,?,?)",
+                                 (uuid4().hex, email, "!sso", int(time.time()), ADMIN))
+                    changed.append(email)
+                elif user["role"] != ADMIN:
+                    conn.execute("UPDATE app_users SET role=? WHERE id=?", (ADMIN, user["id"]))
+                    changed.append(email)
+        return changed
+
     def set_role(self, email: str, role: str) -> None:
         email = normalize_email(email)
         if role not in ROLES:
@@ -99,31 +130,42 @@ class Auth:
         if not user:
             raise ValueError("Usuario no encontrado")
 
-    def add_sso_user(self, email, role="usuario"):
-        """Create, from the user module, an account that signs in only with Avanzar Services."""
+    def add_user(self, email, password, role="usuario", *, name):
+        """Create, from the user module, an account with name, e-mail and password.
+
+        It signs in at /login with e-mail and password and, if the person has an
+        Avanzar Services account with that verified e-mail, also with Avanzar.
+        Returns None when the e-mail already has an account.
+        """
+        name = normalize_name(name)
         try:
             email = normalize_email(email)
         except ValueError:
             raise ValueError("Escribe un correo valido") from None
         if "@" not in email:
-            raise ValueError("Escribe el correo de la cuenta Avanzar")
+            raise ValueError("Escribe un correo valido")
         if role not in ROLES:
             raise ValueError("Rol no valido")
         with self.db.transaction() as conn:
+            exists = conn.execute("SELECT 1 FROM app_users WHERE email=?", (email,)).fetchone()
+        if exists:
+            return None
+        encoded = password_hash(password)  # Validates 12 to 256 characters.
+        user = {"id": uuid4().hex, "email": email, "name": name, "role": role, "created_at": int(time.time())}
+        with self.db.transaction() as conn:
+            # Checked again: another request may have created it while hashing.
             if conn.execute("SELECT 1 FROM app_users WHERE email=?", (email,)).fetchone():
                 return None
-            user = {"id": uuid4().hex, "email": email, "role": role, "created_at": int(time.time())}
-            # "!sso" is not a valid PBKDF2 hash, so this account can never use the password form.
-            conn.execute("INSERT INTO app_users(id,email,password_hash,created_at,role) VALUES(?,?,?,?,?)",
-                         (user["id"], email, "!sso", user["created_at"], role))
+            conn.execute("INSERT INTO app_users(id,email,password_hash,created_at,role,name) VALUES(?,?,?,?,?,?)",
+                         (user["id"], email, encoded, user["created_at"], role, name))
         return user
 
     def list_users(self):
         with self.db.transaction() as conn:
-            rows = conn.execute("""SELECT u.id,u.email,u.role,u.active,u.created_at,u.last_login_at,u.password_hash,
+            rows = conn.execute("""SELECT u.id,u.email,u.name,u.role,u.active,u.created_at,u.last_login_at,u.password_hash,
                 EXISTS(SELECT 1 FROM user_identities i WHERE i.user_id=u.id) AS linked
                 FROM app_users u ORDER BY u.email""").fetchall()
-        return [{"id": row["id"], "email": row["email"], "role": row["role"], "active": bool(row["active"]),
+        return [{"id": row["id"], "email": row["email"], "name": row["name"], "role": row["role"], "active": bool(row["active"]),
                  "created_at": row["created_at"], "last_login_at": row["last_login_at"],
                  "access": "contrasena" if row["password_hash"].startswith("pbkdf2_sha256$") else "avanzar",
                  "linked": bool(row["linked"])} for row in rows]

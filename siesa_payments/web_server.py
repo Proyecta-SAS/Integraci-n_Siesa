@@ -439,12 +439,13 @@ class AppHandler(BaseHTTPRequestHandler):
         data = self._json_body(1024)
         if data is None:
             return
-        email, role = data.get("email"), data.get("role", "usuario")
-        if not isinstance(email, str) or not isinstance(role, str):
+        email, name, password = data.get("email"), data.get("name"), data.get("password")
+        role = data.get("role", "usuario")
+        if not all(isinstance(value, str) for value in (email, name, password, role)):
             self._json({"ok": False, "error": "Solicitud no válida"}, status=HTTPStatus.BAD_REQUEST)
             return
         try:
-            user = self._app().auth.add_sso_user(email, role)
+            user = self._app().auth.add_user(email, password, role, name=name)
         except ValueError as exc:
             self._json({"ok": False, "error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
             return

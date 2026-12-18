@@ -1,6 +1,7 @@
 from __future__ import annotations
 import http.client
 import json
+import os
 import sqlite3
 import tempfile
 import threading
@@ -17,6 +18,8 @@ from siesa_payments.database import Database
 PASSWORD = 'Test-only-Long-Password-2026'
 EMAIL = 'admin@example.test'
 OPERATOR = 'operador@example.test'
+NEW_PASSWORD = 'Clave-de-la-persona-2026'
+SUPERADMIN = 'superadmin@avanzarsoluciones.com'
 
 
 class UserAccountTests(TestCase):
@@ -67,36 +70,80 @@ class UserAccountTests(TestCase):
         self.db.initialize()
         auth = Auth(self.db)
         auth.bootstrap(EMAIL, self.encoded)
-        user = auth.add_sso_user('  Persona@Avanzarsoluciones.com ', 'usuario')
-        self.assertEqual(user['email'], 'persona@avanzarsoluciones.com')
-        self.assertIsNone(auth.add_sso_user('persona@avanzarsoluciones.com'))
+        user = auth.add_user('  Persona@Avanzarsoluciones.com ', NEW_PASSWORD, 'usuario', name='  Ana   María  Pérez ')
+        self.assertEqual((user['email'], user['name']), ('persona@avanzarsoluciones.com', 'Ana María Pérez'))
+        self.assertIsNone(auth.add_user('persona@avanzarsoluciones.com', NEW_PASSWORD, name='Otra Persona'))
         for email in ('', 'sin-arroba', 'a@b', 'x' * 250 + '@example.test'):
             with self.assertRaises(ValueError):
-                auth.add_sso_user(email)
+                auth.add_user(email, NEW_PASSWORD, name='Ana')
         with self.assertRaises(ValueError):
-            auth.add_sso_user('otra@avanzarsoluciones.com', 'superusuario')
-        # "!sso" never matches a password, not even the literal text.
-        self.assertIsNone(auth.login('persona@avanzarsoluciones.com', '!sso'))
+            auth.add_user('otra@avanzarsoluciones.com', NEW_PASSWORD, 'superusuario', name='Ana')
+        for name in ('', '   ', 'A', 'x' * 121, 'Ana\x00Pérez', None):
+            with self.assertRaisesRegex(ValueError, 'nombre'):
+                auth.add_user('otra@avanzarsoluciones.com', NEW_PASSWORD, name=name)
+        for password in ('', 'corta', 'x' * 11, 'x' * 257):
+            with self.assertRaisesRegex(ValueError, '12 y 256'):
+                auth.add_user('otra@avanzarsoluciones.com', password, name='Ana')
+        # The new account signs in with its e-mail (any case) and password, never with another one.
+        self.assertEqual(auth.login('PERSONA@avanzarsoluciones.com', NEW_PASSWORD)['user']['email'], 'persona@avanzarsoluciones.com')
+        self.assertIsNone(auth.login('persona@avanzarsoluciones.com', PASSWORD))
+        with self.db.transaction() as conn:
+            stored = conn.execute("SELECT password_hash FROM app_users WHERE email='persona@avanzarsoluciones.com'").fetchone()['password_hash']
+        self.assertNotIn(NEW_PASSWORD, stored)
         auth.login(EMAIL, PASSWORD)
         users = {item['email']: item for item in auth.list_users()}
         self.assertEqual(set(users), {EMAIL, 'persona@avanzarsoluciones.com'})
         self.assertEqual(users[EMAIL]['access'], 'contrasena')
         self.assertIsNotNone(users[EMAIL]['last_login_at'])
         person = users['persona@avanzarsoluciones.com']
-        self.assertEqual((person['role'], person['access'], person['active'], person['linked'], person['last_login_at']),
-                         ('usuario', 'avanzar', True, False, None))
+        self.assertEqual(person['name'], 'Ana María Pérez')
+        self.assertEqual(users[EMAIL]['name'], '')
+        self.assertEqual((person['role'], person['access'], person['active'], person['linked']),
+                         ('usuario', 'contrasena', True, False))
         self.assertNotIn('password_hash', person)
 
     def test_set_role_changes_an_existing_account_only(self):
         self.db.initialize()
         auth = Auth(self.db)
-        auth.add_sso_user(OPERATOR)
+        auth.add_user(OPERATOR, NEW_PASSWORD, name='Operador')
         auth.set_role(OPERATOR, 'administrador')
         self.assertEqual(self.role(OPERATOR), 'administrador')
         with self.assertRaisesRegex(ValueError, 'no encontrado'):
             auth.set_role('nadie@example.test', 'usuario')
         with self.assertRaises(ValueError):
             auth.set_role(OPERATOR, 'otro')
+
+
+    def test_configured_admins_are_promoted_or_created_on_every_start(self):
+        self.db.initialize()
+        auth = Auth(self.db)
+        auth.bootstrap(EMAIL, self.encoded)
+        auth.add_user(OPERATOR, NEW_PASSWORD, name='Operador')
+        self.assertEqual(auth.promote_admins([OPERATOR, ' ' + SUPERADMIN.upper(), '']), [OPERATOR, SUPERADMIN])
+        self.assertEqual((self.role(OPERATOR), self.role(SUPERADMIN)), ('administrador', 'administrador'))
+        self.assertEqual(auth.promote_admins([OPERATOR, SUPERADMIN]), [])
+        # The created account enters only with Avanzar Services; a deactivated one stays deactivated.
+        users = {item['email']: item for item in auth.list_users()}
+        self.assertEqual(users[SUPERADMIN]['access'], 'avanzar')
+        auth.deactivate_user(OPERATOR)
+        auth.set_role(OPERATOR, 'usuario')
+        auth.promote_admins([OPERATOR])
+        self.assertFalse({item['email']: item for item in auth.list_users()}[OPERATOR]['active'])
+
+    def test_the_portal_superadmin_is_administrator_by_default(self):
+        env = {'SIESA_ENV': 'qa', 'SIESA_STATE_FILE': str(self.path.parent / 'state.json'),
+               'SIESA_BOOTSTRAP_ADMIN_EMAIL': EMAIL, 'SIESA_BOOTSTRAP_ADMIN_PASSWORD_HASH': self.encoded}
+        with patch.dict('os.environ', env):
+            os.environ.pop('SIESA_ADMIN_EMAILS', None)
+            app = Application(web_server.ROOT, database=self.db, sources=[], background=False)
+        self.assertEqual((self.role(EMAIL), self.role(SUPERADMIN)), ('administrador', 'administrador'))
+        session = app.auth.sso_session('https://keycloak.example/realms/avanzar', 'sub-super', SUPERADMIN)
+        self.assertEqual(session['user']['role'], 'administrador')
+        with patch.dict('os.environ', {**env, 'SIESA_ADMIN_EMAILS': ''}):
+            Application(web_server.ROOT, database=Database('sqlite:///' + str(self.path.parent / 'otra.sqlite3')),
+                        sources=[], background=False)
+        with Database('sqlite:///' + str(self.path.parent / 'otra.sqlite3')).transaction() as conn:
+            self.assertIsNone(conn.execute('SELECT 1 FROM app_users WHERE email=?', (SUPERADMIN,)).fetchone())
 
 
 class UsersHTTPTests(TestCase):
@@ -108,7 +155,8 @@ class UsersHTTPTests(TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
         self.env = patch.dict('os.environ', {'SIESA_ENV': 'qa', 'SIESA_STATE_FILE': str(self.root / 'state.json'),
-            'SIESA_BOOTSTRAP_ADMIN_EMAIL': EMAIL, 'SIESA_BOOTSTRAP_ADMIN_PASSWORD_HASH': self.encoded})
+            'SIESA_BOOTSTRAP_ADMIN_EMAIL': EMAIL, 'SIESA_BOOTSTRAP_ADMIN_PASSWORD_HASH': self.encoded,
+            'SIESA_ADMIN_EMAILS': ''})
         self.env.start()
         db = Database('sqlite:///' + str(self.root / 'app.sqlite3'))
         self.app = Application(web_server.ROOT, database=db, sources=[], background=False)
@@ -153,6 +201,7 @@ class UsersHTTPTests(TestCase):
         return headers['Set-Cookie'].split(';')[0], json.loads(raw)['csrf_token']
 
     def create(self, cookie, csrf, data):
+        data = {'password': NEW_PASSWORD, **data}
         status, _, raw = self.request('POST', '/api/users', data, cookie=cookie, csrf=csrf, origin=self.origin)
         return status, json.loads(raw)
 
@@ -173,11 +222,11 @@ class UsersHTTPTests(TestCase):
         self.assertEqual(headers['Cache-Control'], 'no-store')
         self.assertEqual(self.request('GET', '/users.js', cookie=cookie)[0], 200)
 
-        status, data = self.create(cookie, csrf, {'email': 'Nueva@Avanzarsoluciones.com', 'role': 'usuario'})
+        status, data = self.create(cookie, csrf, {'name': 'Nueva Persona', 'email': 'Nueva@Avanzarsoluciones.com', 'role': 'usuario'})
         self.assertEqual(status, 201)
-        self.assertEqual(data['user']['email'], 'nueva@avanzarsoluciones.com')
-        self.assertEqual(self.create(cookie, csrf, {'email': 'jefa@avanzarsoluciones.com', 'role': 'administrador'})[0], 201)
-        status, data = self.create(cookie, csrf, {'email': 'nueva@avanzarsoluciones.com'})
+        self.assertEqual((data['user']['email'], data['user']['name']), ('nueva@avanzarsoluciones.com', 'Nueva Persona'))
+        self.assertEqual(self.create(cookie, csrf, {'name': 'La Jefa', 'email': 'jefa@avanzarsoluciones.com', 'role': 'administrador'})[0], 201)
+        status, data = self.create(cookie, csrf, {'name': 'Otra', 'email': 'nueva@avanzarsoluciones.com'})
         self.assertEqual(status, 409)
         self.assertIn('ya tiene una cuenta', data['error'])
 
@@ -186,14 +235,21 @@ class UsersHTTPTests(TestCase):
         users = {item['email']: item for item in json.loads(raw)['users']}
         self.assertEqual(set(users), {EMAIL, OPERATOR, 'nueva@avanzarsoluciones.com', 'jefa@avanzarsoluciones.com'})
         self.assertEqual(users['nueva@avanzarsoluciones.com']['role'], 'usuario')
+        self.assertEqual(users['nueva@avanzarsoluciones.com']['name'], 'Nueva Persona')
+        self.assertEqual(users['jefa@avanzarsoluciones.com']['name'], 'La Jefa')
         self.assertEqual(users['jefa@avanzarsoluciones.com']['role'], 'administrador')
-        self.assertEqual(users['nueva@avanzarsoluciones.com']['access'], 'avanzar')
+        self.assertEqual(users['nueva@avanzarsoluciones.com']['access'], 'contrasena')
         self.assertNotIn('password_hash', raw.decode())
+        self.assertNotIn(NEW_PASSWORD, raw.decode())
+        self.assertNotIn('pbkdf2', raw.decode())
 
     def test_invalid_requests_create_nothing(self):
         cookie, csrf = self.login(EMAIL)
-        for data in ({'email': 'sin-arroba'}, {'email': ''}, {'email': 'a@example.test', 'role': 'root'},
-                     {'email': ['a@example.test']}, {'email': 'a@example.test', 'role': 1}, {}):
+        ok = {'name': 'Ana Pérez', 'email': 'a@example.test'}
+        for data in ({**ok, 'email': 'sin-arroba'}, {**ok, 'email': ''}, {**ok, 'role': 'root'}, {**ok, 'email': ['a@example.test']},
+                     {**ok, 'role': 1}, {'email': 'a@example.test'}, {**ok, 'name': ''}, {**ok, 'name': 'A'},
+                     {**ok, 'name': 'x' * 121}, {**ok, 'name': ['Ana']}, {**ok, 'password': 'corta'},
+                     {**ok, 'password': ''}, {**ok, 'password': None}, {**ok, 'password': 12345678901234}, {'password': None}):
             self.assertEqual(self.create(cookie, csrf, data)[0], 400, data)
         for raw in ('[]', 'no es json', 'x' * 2000):
             self.assertEqual(self.request('POST', '/api/users', cookie=cookie, csrf=csrf, origin=self.origin, raw=raw)[0], 400, raw[:20])
@@ -201,7 +257,7 @@ class UsersHTTPTests(TestCase):
 
     def test_creation_checks_csrf_and_origin(self):
         cookie, csrf = self.login(EMAIL)
-        data = {'email': 'nueva@avanzarsoluciones.com'}
+        data = {'name': 'Nueva Persona', 'email': 'nueva@avanzarsoluciones.com', 'password': NEW_PASSWORD}
         self.assertEqual(self.request('POST', '/api/users', data, cookie=cookie, origin=self.origin)[0], 403)
         self.assertEqual(self.request('POST', '/api/users', data, cookie=cookie, csrf='otro', origin=self.origin)[0], 403)
         self.assertEqual(self.request('POST', '/api/users', data, cookie=cookie, csrf=csrf, origin='https://evil.example')[0], 403)
@@ -214,15 +270,19 @@ class UsersHTTPTests(TestCase):
         status, headers, _ = self.request('GET', '/usuarios', cookie=cookie)
         self.assertEqual((status, headers['Location']), (303, '/resumen'))
         self.assertEqual(self.request('GET', '/api/users', cookie=cookie)[0], 403)
-        status, data = self.create(cookie, csrf, {'email': 'nueva@avanzarsoluciones.com', 'role': 'administrador'})
+        status, data = self.create(cookie, csrf, {'name': 'Nueva', 'email': 'nueva@avanzarsoluciones.com', 'role': 'administrador'})
         self.assertEqual(status, 403)
         self.assertEqual(len(self.app.auth.list_users()), 2)
         # The rest of the portal keeps working for them.
         self.assertEqual(self.request('GET', '/resumen', cookie=cookie)[0], 200)
 
-    def test_a_created_user_enters_with_avanzar_services(self):
+    def test_a_created_user_enters_with_password_and_with_avanzar_services(self):
         cookie, csrf = self.login(EMAIL)
-        self.create(cookie, csrf, {'email': 'nueva@avanzarsoluciones.com'})
+        self.create(cookie, csrf, {'name': 'Nueva Persona', 'email': 'nueva@avanzarsoluciones.com'})
+        status, _, raw = self.request('POST', '/api/auth/login', {'email': 'nueva@avanzarsoluciones.com', 'password': NEW_PASSWORD}, origin=self.origin)
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(raw)['user']['role'], 'usuario')
+        self.assertEqual(self.request('POST', '/api/auth/login', {'email': 'nueva@avanzarsoluciones.com', 'password': PASSWORD}, origin=self.origin)[0], 401)
         session = self.app.auth.sso_session('https://keycloak.example/realms/avanzar', 'sub-1', 'nueva@avanzarsoluciones.com')
         self.assertEqual(session['user']['role'], 'usuario')
         users = {item['email']: item for item in self.app.auth.list_users()}

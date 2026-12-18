@@ -285,15 +285,19 @@ ocho horas y cerrar sesion las revoca en la base de datos.
 
 Hay dos roles: **administrador** y **usuario**. Los dos usan todo el portal
 (Siesa y Alegra); solo el administrador ve el modulo **Usuarios** (`/usuarios`),
-donde se listan las cuentas y se crean nuevas. Una cuenta creada alli entra
-unicamente con Avanzar Services (sin contrasena local); en el portal la persona
-tambien debe tener asignada la aplicacion Integracion Siesa con el rol `ACCESO`.
+donde se listan las cuentas y se crean nuevas con nombre, correo y contrasena.
+La persona entra en `/login` con su correo y contrasena; si tiene cuenta en
+Avanzar Services con ese mismo correo, tambien puede entrar desde el portal (alli
+debe tener asignada la aplicacion Integracion Siesa con el rol `ACCESO`).
 El servidor valida el rol en cada solicitud: `GET /api/users` y `POST /api/users`
 responden 403 a quien no sea administrador.
 
 La cuenta inicial (`SIESA_BOOTSTRAP_ADMIN_EMAIL`) es administradora. En una base
 anterior a los roles todas las cuentas quedan como usuario y, mientras no haya
-ningun administrador activo, el arranque promueve solo a la cuenta inicial. Para
+ningun administrador activo, el arranque promueve solo a la cuenta inicial.
+Ademas, en cada arranque `superadmin@avanzarsoluciones.com` (el superadministrador
+del portal) queda como administrador; si no existe se crea para entrar con Avanzar
+Services. `SIESA_ADMIN_EMAILS` (correos separados por comas) reemplaza esa lista. Para
 asignar el rol a otra cuenta existente:
 
 ```powershell
