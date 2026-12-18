@@ -54,6 +54,10 @@ python -m siesa_payments.manage deactivate-user --email persona@avanzarsolucione
 `authorize-sso` crea la cuenta sin contrasena local (solo puede entrar por SSO) o
 reactiva una existente. `deactivate-user` retira el acceso y cierra sus sesiones.
 
+Desde la version 0.5.0 un administrador tambien crea estas cuentas en el modulo
+**Usuarios** del portal (`/usuarios`), con el rol usuario o administrador. Ver
+"Usuarios y roles" en el README.
+
 ## Iframe
 
 `Content-Security-Policy: frame-ancestors` toma el origen de `PORTAL_RETURN_URL`

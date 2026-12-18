@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 from .application import Application
-from .auth import Auth, password_hash
+from .auth import ROLES, Auth, password_hash
 from .config import load_env_file
 from .database import Database
 
@@ -20,15 +20,21 @@ def main():
     sso.add_argument("--email", required=True)
     off = sub.add_parser("deactivate-user", help="Retira el acceso y cierra las sesiones de un usuario")
     off.add_argument("--email", required=True)
+    role = sub.add_parser("set-role", help="Asigna el rol administrador o usuario a una cuenta existente")
+    role.add_argument("--email", required=True)
+    role.add_argument("--role", required=True, choices=ROLES)
     sub.add_parser("hash-password")
     sub.add_parser("recover")
     args = parser.parse_args()
     root = Path(__file__).resolve().parent.parent
     load_env_file(root / ".env", override=True)
-    if args.command in {"authorize-sso", "deactivate-user"}:
+    if args.command in {"authorize-sso", "deactivate-user", "set-role"}:
         db = Database.from_env()
         db.initialize()
-        if args.command == "authorize-sso":
+        if args.command == "set-role":
+            Auth(db).set_role(args.email, args.role)
+            print(f"Rol asignado: {args.role}")
+        elif args.command == "authorize-sso":
             created = Auth(db).authorize_sso_user(args.email)
             print("Acceso autorizado" if created else "La cuenta ya existia; queda activa")
         else:

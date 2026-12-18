@@ -22,7 +22,7 @@ from .state import SyncState
 from .sync import PaymentSyncService, SendCooldownError
 from .validation import PaymentValidator
 from .application import Application
-from .auth import COOKIE, SESSION_SECONDS
+from .auth import ADMIN, COOKIE, SESSION_SECONDS
 from .database import DatabaseUnavailable
 from .alegra import AlegraError
 from .oidc import STATE_COOKIE, STATE_COOKIE_PATH, LOGIN_SECONDS, AccessDenied, OIDCError, frame_ancestors
@@ -404,13 +404,54 @@ class AppHandler(BaseHTTPRequestHandler):
                 self._json({"ok": False, "error": "Debes iniciar sesion"}, status=HTTPStatus.UNAUTHORIZED)
             else:
                 from urllib.parse import urlencode
-                allowed = {"/resumen", "/resultados", "/pagos", "/integracion", "/historico", "/alegra", "/configuracion"}
+                allowed = {"/resumen", "/resultados", "/pagos", "/integracion", "/historico", "/alegra", "/configuracion", "/usuarios"}
                 self._redirect("/login?" + urlencode({"next": parsed.path if parsed.path in allowed else "/resumen"}))
             return None
         if write and (not self._same_origin() or not self._app().auth.valid_csrf(session, self.headers.get("X-CSRF-Token", ""))):
             self._json({"ok": False, "error": "Solicitud no autorizada; recarga la pagina"}, status=HTTPStatus.FORBIDDEN)
             return None
         return session
+
+    def _is_admin(self, session):
+        """Only administrators manage users; the answer is the same for every other account."""
+        if session.get("role") == ADMIN:
+            return True
+        self._json({"ok": False, "error": "Solo un administrador puede gestionar usuarios"}, status=HTTPStatus.FORBIDDEN)
+        return False
+
+    def _json_body(self, limit):
+        """JSON object of a same-origin request (already checked by _require_user), or None."""
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+            if not 1 <= size <= limit or self.headers.get("Content-Type", "").split(";")[0].strip() != "application/json":
+                raise ValueError()
+            data = json.loads(self.rfile.read(size))
+            if not isinstance(data, dict):
+                raise ValueError()
+            return data
+        except (ValueError, UnicodeError):
+            self._json({"ok": False, "error": "Solicitud no válida"}, status=HTTPStatus.BAD_REQUEST)
+            return None
+
+    def _create_user(self, session):
+        if not self._is_admin(session):
+            return
+        data = self._json_body(1024)
+        if data is None:
+            return
+        email, role = data.get("email"), data.get("role", "usuario")
+        if not isinstance(email, str) or not isinstance(role, str):
+            self._json({"ok": False, "error": "Solicitud no válida"}, status=HTTPStatus.BAD_REQUEST)
+            return
+        try:
+            user = self._app().auth.add_sso_user(email, role)
+        except ValueError as exc:
+            self._json({"ok": False, "error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
+            return
+        if user is None:
+            self._json({"ok": False, "error": "Ese correo ya tiene una cuenta en Siesa"}, status=HTTPStatus.CONFLICT)
+            return
+        self._json({"ok": True, "user": user}, status=HTTPStatus.CREATED)
 
     def _login(self):
         if not self._same_origin() or self.headers.get("Content-Type", "").split(";")[0].strip() != "application/json":
@@ -563,7 +604,15 @@ class AppHandler(BaseHTTPRequestHandler):
             if not session:
                 return
             if parsed.path == "/api/auth/me":
-                self._json({"ok": True, "user": {"id": session["id"], "email": session["email"]}, "csrf_token": session["csrf_token"]})
+                self._json({"ok": True, "user": {"id": session["id"], "email": session["email"], "role": session["role"]},
+                            "csrf_token": session["csrf_token"]})
+                return
+            if parsed.path == "/api/users":
+                if self._is_admin(session):
+                    self._json({"ok": True, "users": self._app().auth.list_users()})
+                return
+            if parsed.path == "/usuarios" and session["role"] != ADMIN:
+                self._redirect("/resumen")
                 return
             if parsed.path == "/api/alegra/status":
                 self._json(self._app().alegra.status())
@@ -622,6 +671,9 @@ class AppHandler(BaseHTTPRequestHandler):
                 self._app().auth.logout(session)
                 self._json({"ok": True}, headers={"Set-Cookie": self._session_cookie("", 0)})
                 return
+            if parsed.path == "/api/users":
+                self._create_user(session)
+                return
             if parsed.path == "/api/alegra/activate":
                 try:
                     size = int(self.headers.get("Content-Length", "0"))
@@ -675,7 +727,7 @@ class AppHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def _static(self, path: str) -> None:
-        page_paths = {"", "/", "/resumen", "/resultados", "/pagos", "/integracion", "/historico", "/alegra", "/configuracion"}
+        page_paths = {"", "/", "/resumen", "/resultados", "/pagos", "/integracion", "/historico", "/alegra", "/configuracion", "/usuarios"}
         relative = "index.html" if path in page_paths else path.lstrip("/")
         target = (WEB_ROOT / relative).resolve()
         if WEB_ROOT not in target.parents and target != WEB_ROOT:

@@ -14,7 +14,8 @@ SCHEMA = (
         attempt_token TEXT NOT NULL DEFAULT '')""",
     """CREATE TABLE IF NOT EXISTS app_users (
         id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL,
-        active INTEGER NOT NULL DEFAULT 1, created_at BIGINT NOT NULL)""",
+        active INTEGER NOT NULL DEFAULT 1, created_at BIGINT NOT NULL,
+        role TEXT NOT NULL DEFAULT 'usuario', last_login_at BIGINT)""",
     """CREATE TABLE IF NOT EXISTS app_sessions (
         token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES app_users(id),
         csrf_token TEXT NOT NULL, expires_at BIGINT NOT NULL, created_at BIGINT NOT NULL)""",
@@ -49,6 +50,13 @@ SCHEMA = (
     "CREATE INDEX IF NOT EXISTS receipt_date_idx ON ledger_receipts(payment_date, id)",
     "CREATE INDEX IF NOT EXISTS receipt_key_idx ON ledger_events(activator, payment_key)",
     "CREATE INDEX IF NOT EXISTS receipt_match_idx ON ledger_receipts(identity_number, payment_date, amount)",
+)
+
+# Columns added after the first release: CREATE TABLE IF NOT EXISTS does not add them
+# to tables that already exist, so initialize() adds the missing ones.
+ADDED_COLUMNS = (
+    ("app_users", "role", "TEXT NOT NULL DEFAULT 'usuario'"),
+    ("app_users", "last_login_at", "BIGINT"),
 )
 
 
@@ -111,6 +119,11 @@ class Database:
         with self.transaction() as conn:
             for sql in SCHEMA:
                 conn.execute(sql)
+            for table, column, definition in ADDED_COLUMNS:
+                if self.postgres:
+                    conn.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {column} {definition}")
+                elif column not in {row["name"] for row in conn.execute(f"PRAGMA table_info({table})").fetchall()}:
+                    conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
 
     def ping(self):
         with self.transaction() as conn:

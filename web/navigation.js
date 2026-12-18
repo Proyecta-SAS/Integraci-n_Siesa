@@ -20,6 +20,7 @@
   const routes = {
     "/alegra": { id: "alegra", title: "Activadores Alegra", description: "Activa Antiguo, Lidera, Alianza y Prosperar con confirmación y espera por cuenta." },
     "/configuracion": { id: "configuracion", title: "Configuración", description: "Apariencia y módulos de tu portal contable." },
+    "/usuarios": { id: "usuarios", title: "Usuarios", description: "Personas con acceso a Siesa y Alegra. Solo los administradores las gestionan." },
     "/resumen": { id: "resumen", title: "Resumen operativo", description: "Estado de la conexión, pagos pendientes y pasos del proceso." },
     "/resultados": { id: "resultados", title: "Resultados", description: "Consulta la respuesta y los avisos de la última acción ejecutada." },
     "/pagos": { id: "filas", title: "Pagos y validación", description: "Revisa las filas de Sheets, sus referencias y el estado de cada pago." },
@@ -120,7 +121,7 @@
     for (const page of pages) page.hidden = page.id !== route.id;
     pageTitle.textContent = title;
     pageDescription.textContent = description;
-    const siesaPage = !["alegra", "configuracion"].includes(route.id);
+    const siesaPage = !["alegra", "configuracion", "usuarios"].includes(route.id);
     document.title = `${title} | Avanzar`;
     const systemLabel = document.querySelector("#moduleSystemLabel");
     if (systemLabel) systemLabel.textContent = siesaPage ? "Siesa Alianza" : route.id === "alegra" ? title : "Portal contable";
