@@ -9,6 +9,8 @@
     if (data.preview) document.querySelector('#portalPreviewNotice').hidden = false;
     document.querySelector('#authUserEmail').textContent = data.user.email;
     document.querySelector('#authAvatar').textContent = data.user.email[0].toUpperCase();
+    // The server checks the role on every user request; this only shows the link.
+    document.querySelector('#usersMenuLink').hidden = data.user.role !== 'administrador';
     return data;
   });
   // The operational requests await this same promise, so no POST races session initialization.

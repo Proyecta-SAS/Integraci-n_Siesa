@@ -15,6 +15,8 @@ from .oidc import AccessDenied
 COOKIE = "siesa_session"
 SESSION_SECONDS = 8 * 60 * 60
 ITERATIONS = 600_000
+ADMIN = "administrador"
+ROLES = (ADMIN, "usuario")
 
 
 def password_hash(password: str) -> str:
@@ -63,9 +65,68 @@ class Auth:
             # Bootstrap is deliberately one-time: restarting never resets users.
             if conn.execute("SELECT id FROM app_users LIMIT 1").fetchone():
                 return False
-            conn.execute("INSERT INTO app_users(id,email,password_hash,created_at) VALUES(?,?,?,?) ON CONFLICT(email) DO NOTHING",
-                         (uuid4().hex, email, encoded, int(time.time())))
+            conn.execute("INSERT INTO app_users(id,email,password_hash,created_at,role) VALUES(?,?,?,?,?) ON CONFLICT(email) DO NOTHING",
+                         (uuid4().hex, email, encoded, int(time.time()), ADMIN))
             return True
+
+    def ensure_admin(self, email: str) -> bool:
+        """Make the initial account administrator while there is no active administrator.
+
+        Accounts created before roles existed all start as "usuario"; this keeps the
+        user module reachable after the upgrade without promoting anyone else.
+        """
+        if not email:
+            return False
+        email = normalize_email(email)
+        with self.db.transaction() as conn:
+            if conn.execute("SELECT 1 FROM app_users WHERE role=? AND active=1 LIMIT 1", (ADMIN,)).fetchone():
+                return False
+            user = conn.execute("SELECT id FROM app_users WHERE email=? AND active=1", (email,)).fetchone()
+            if not user:
+                return False
+            conn.execute("UPDATE app_users SET role=? WHERE id=?", (ADMIN, user["id"]))
+            return True
+
+    def set_role(self, email: str, role: str) -> None:
+        email = normalize_email(email)
+        if role not in ROLES:
+            raise ValueError("Rol no valido")
+        # The transaction turns any exception into DatabaseUnavailable: decide inside, raise after.
+        with self.db.transaction() as conn:
+            user = conn.execute("SELECT id FROM app_users WHERE email=?", (email,)).fetchone()
+            if user:
+                conn.execute("UPDATE app_users SET role=? WHERE id=?", (role, user["id"]))
+        if not user:
+            raise ValueError("Usuario no encontrado")
+
+    def add_sso_user(self, email, role="usuario"):
+        """Create, from the user module, an account that signs in only with Avanzar Services."""
+        try:
+            email = normalize_email(email)
+        except ValueError:
+            raise ValueError("Escribe un correo valido") from None
+        if "@" not in email:
+            raise ValueError("Escribe el correo de la cuenta Avanzar")
+        if role not in ROLES:
+            raise ValueError("Rol no valido")
+        with self.db.transaction() as conn:
+            if conn.execute("SELECT 1 FROM app_users WHERE email=?", (email,)).fetchone():
+                return None
+            user = {"id": uuid4().hex, "email": email, "role": role, "created_at": int(time.time())}
+            # "!sso" is not a valid PBKDF2 hash, so this account can never use the password form.
+            conn.execute("INSERT INTO app_users(id,email,password_hash,created_at,role) VALUES(?,?,?,?,?)",
+                         (user["id"], email, "!sso", user["created_at"], role))
+        return user
+
+    def list_users(self):
+        with self.db.transaction() as conn:
+            rows = conn.execute("""SELECT u.id,u.email,u.role,u.active,u.created_at,u.last_login_at,u.password_hash,
+                EXISTS(SELECT 1 FROM user_identities i WHERE i.user_id=u.id) AS linked
+                FROM app_users u ORDER BY u.email""").fetchall()
+        return [{"id": row["id"], "email": row["email"], "role": row["role"], "active": bool(row["active"]),
+                 "created_at": row["created_at"], "last_login_at": row["last_login_at"],
+                 "access": "contrasena" if row["password_hash"].startswith("pbkdf2_sha256$") else "avanzar",
+                 "linked": bool(row["linked"])} for row in rows]
 
     def create_user(self, email, password):
         email = normalize_email(email)
@@ -119,7 +180,8 @@ class Auth:
         token, csrf = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
         conn.execute("INSERT INTO app_sessions(token_hash,user_id,csrf_token,expires_at,created_at) VALUES(?,?,?,?,?)",
                      (digest_token(token), user["id"], csrf, now + SESSION_SECONDS, now))
-        return {"token": token, "csrf_token": csrf, "user": {"id": user["id"], "email": user["email"]}}
+        conn.execute("UPDATE app_users SET last_login_at=? WHERE id=?", (now, user["id"]))
+        return {"token": token, "csrf_token": csrf, "user": {"id": user["id"], "email": user["email"], "role": user["role"]}}
 
     def sso_session(self, issuer: str, subject: str, email):
         """Open a session for a validated Keycloak identity.
@@ -192,7 +254,7 @@ class Auth:
         except Exception:
             return None
         with self.db.transaction() as conn:
-            row = conn.execute("""SELECT s.token_hash,s.csrf_token,u.id,u.email FROM app_sessions s
+            row = conn.execute("""SELECT s.token_hash,s.csrf_token,u.id,u.email,u.role FROM app_sessions s
                 JOIN app_users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND u.active=1""",
                 (digest_token(token), int(time.time()))).fetchone()
             return dict(row) if row else None

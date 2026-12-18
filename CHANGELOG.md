@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0 - 2026-12-18
+
+- Agrega los roles administrador y usuario. La cuenta inicial es administradora; en una base existente, si no hay ningun administrador activo, el arranque promueve solo a la cuenta inicial.
+- Agrega el modulo Usuarios (`/usuarios`), visible solo para administradores: lista las cuentas (rol, tipo de acceso, estado, creacion y ultimo ingreso) y crea cuentas que entran unicamente con Avanzar Services.
+- `GET /api/users` y `POST /api/users` validan sesion, rol, CSRF y origen; un usuario sin rol de administrador recibe 403 y `/usuarios` lo devuelve al resumen.
+- Registra el ultimo ingreso de cada cuenta y agrega el comando `manage set-role`. Las columnas nuevas se agregan solas al iniciar, en PostgreSQL y SQLite.
+
 ## 0.4.1 - 2026-12-07
 
 - Agrega `GET /logout` para el cierre de sesion global de Avanzar Services (Guia de integracion, Paso 5): borra solo la sesion local y su cookie, es idempotente, responde sin confirmacion y se puede cargar en iframe desde el origen del portal. No cierra la sesion de Keycloak ni redirige a su login.

@@ -281,6 +281,25 @@ La contrasena se solicita de forma interactiva. Tras cinco intentos incorrectos,
 la cuenta espera 15 minutos antes de admitir otro intento. Las sesiones duran
 ocho horas y cerrar sesion las revoca en la base de datos.
 
+### Usuarios y roles
+
+Hay dos roles: **administrador** y **usuario**. Los dos usan todo el portal
+(Siesa y Alegra); solo el administrador ve el modulo **Usuarios** (`/usuarios`),
+donde se listan las cuentas y se crean nuevas. Una cuenta creada alli entra
+unicamente con Avanzar Services (sin contrasena local); en el portal la persona
+tambien debe tener asignada la aplicacion Integracion Siesa con el rol `ACCESO`.
+El servidor valida el rol en cada solicitud: `GET /api/users` y `POST /api/users`
+responden 403 a quien no sea administrador.
+
+La cuenta inicial (`SIESA_BOOTSTRAP_ADMIN_EMAIL`) es administradora. En una base
+anterior a los roles todas las cuentas quedan como usuario y, mientras no haya
+ningun administrador activo, el arranque promueve solo a la cuenta inicial. Para
+asignar el rol a otra cuenta existente:
+
+```powershell
+python -m siesa_payments.manage set-role --email persona@avanzarsoluciones.com --role administrador
+```
+
 ## Historico y recuperacion
 
 `/historico` permite consultar por fuente, estado, texto y posibles duplicados,
