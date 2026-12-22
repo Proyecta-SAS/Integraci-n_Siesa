@@ -23,7 +23,7 @@
 @media(min-width:901px){.app-ui.lateral-colapsado .lateral__identidad{display:none}}
 
 .app-ui .lateral__identidad .lateral__logo{width:172px;height:47px}
-.en-portal .app-ui .chip-usuario{display:none}
+.en-portal .app-ui .chip-usuario,.en-portal .app-ui #logoutButton{display:none}
 .app-ui .users-create{padding:22px;margin-bottom:18px}.app-ui .users-create h3{margin-bottom:6px}.app-ui .users-create .filtros{align-items:flex-end;margin-top:16px}.app-ui .users-name{flex:1 1 220px}.app-ui .users-email{flex:1 1 260px}.app-ui .users-password{flex:1 1 200px}.app-ui .users-message{margin-top:12px;font-size:.85rem;color:var(--txt-2)}.app-ui .users-message[data-tone=error]{color:var(--danger)}.app-ui .users-message[data-tone=ok]{color:var(--ok)}.app-ui .tabla.users-table{min-width:900px}
 .app-ui .users-table .pildora:not([class*="pildora--"]){background:var(--surface-2);color:var(--txt-2)}
 .app-ui .users-table td:nth-child(n+5){white-space:nowrap}
