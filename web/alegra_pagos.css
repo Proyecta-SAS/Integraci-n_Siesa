@@ -81,3 +81,11 @@
 .app-ui .informe-barra__pila span{display:block;width:100%;min-height:0;border-radius:4px 4px 0 0}.app-ui .informe-barra__in{background:#0d9488}.app-ui .informe-barra__out{background:#e11d48}
 .app-ui .informe-barra__mes{font-size:.75rem;font-weight:600}.app-ui .informe-barra small{font-size:.65rem;color:var(--txt-3)}
 .app-ui .tabla.informe-tabla th[scope=row]{font-weight:600;text-align:left}
+
+/* Siesa Alianza · Subir pagos: acciones dentro de la página. */
+.app-ui .siesa-acciones{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch;margin-bottom:16px}
+.app-ui .siesa-accion{display:grid;grid-template-columns:20px auto;column-gap:8px;align-items:center;text-align:left;min-height:52px;padding:8px 14px}
+.app-ui .siesa-accion > .icono{grid-column:1;grid-row:1 / span 2;width:18px;height:18px}
+.app-ui .siesa-accion small{grid-column:2;font-size:.72rem;font-weight:400;color:var(--txt-3)}
+.app-ui .siesa-accion--enviar{margin-left:auto}.app-ui .siesa-accion--enviar small{color:inherit;opacity:.85}
+.app-ui #filas .operator-panel{margin-bottom:16px}.app-ui #filas .integration-context,.app-ui #filas .technical-panel{margin-top:16px}

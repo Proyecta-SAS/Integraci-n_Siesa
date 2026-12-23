@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.1 - 2026-12-23
+
+- Siesa Alianza queda como Alegra: el menú muestra solo «Subir pagos» y «Pagos registrados» (antes «Histórico de recibos»).
+- Revisar Sheets, Preflight, Probar simulación y Activar Siesa pasan del menú a la página «Subir pagos», con el resultado y el detalle técnico en la misma página. /resultados e /integracion llevan a «Subir pagos».
+
 ## 0.6.0 - 2026-12-23
 
 - Agrega el módulo de pagos Alegra para Antiguo, Lidera, Alianza y Prosperar, que reemplaza las hojas «ALEGRA - …» y los escenarios Make:

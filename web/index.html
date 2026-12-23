@@ -6,7 +6,7 @@
     <title>Avanzar | Siesa y Alegra</title>
     <link rel="stylesheet" href="/styles.css?v=20261112-login">
     <link rel="stylesheet" href="/portal.css?v=20261222-salir">
-    <link rel="stylesheet" href="/alegra_pagos.css?v=20261223-pagos">
+    <link rel="stylesheet" href="/alegra_pagos.css?v=20261223-siesa">
     <script src="/embed.js?v=20261201-portal"></script>
   </head>
   <body class="app-ui siesa-ui">
@@ -37,33 +37,9 @@
             <span class="grupo-lateral__chevron"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
           </button>
           <div class="grupo-lateral__menu" id="alianzaSubmenu">
-            <div class="grupo-lateral__lista menu-actions">
-              <span class="menu-label">Páginas</span>
-              <a class="subitem-lateral page-link" href="/resultados" data-page="resultados"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5Z M8 8h8 M8 12h8 M8 16h5"/></svg><span>Resultados</span></a>
-              <a class="subitem-lateral page-link" href="/pagos" data-page="filas"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18 M9 3v18 M9 15h12"/></svg><span>Pagos y validación</span></a>
-              <a class="subitem-lateral page-link" href="/integracion" data-page="integracion"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16 M16 3l4 4-4 4 M20 17H4 M8 13l-4 4 4 4"/></svg><span>Datos de integración</span></a>
-              <a class="subitem-lateral page-link" href="/historico" data-page="historico"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6 M3 3v6h6 M12 7v5l3 2"/></svg><span>Histórico de recibos</span></a>
-              <span class="menu-label menu-label--actions">Acciones</span>
-              <button class="action-button subitem-lateral sidebar-action" type="button" id="loadRowsButton">
-                Revisar Sheets
-                <small>Lee todas las filas y valida campos</small>
-                <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18 M9 3v18 M9 15h12"/></svg>
-              </button>
-              <button class="action-button subitem-lateral sidebar-action" type="button" id="preflightButton">
-                Preflight
-                <small>Revisa todo el lote antes de enviar</small>
-                <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H5v17h14V4h-4 M9 2h6v5H9Z M8 12l2 2 5-5 M8 18h8"/></svg>
-              </button>
-              <button class="action-button subitem-lateral sidebar-action" type="button" id="dryRunButton">
-                Probar simulacion
-                <small>Genera payload sin crear recibo</small>
-                <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 11 7-11 7Z"/></svg>
-              </button>
-              <button class="action-button danger boton boton--primario sidebar-action sidebar-action--send" type="button" id="sendButton" disabled>
-                Activar Siesa
-                <small>Crea todos los recibos pendientes validados</small>
-                <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z M22 2 11 13"/></svg>
-              </button>
+            <div class="grupo-lateral__lista">
+              <a class="subitem-lateral page-link" href="/pagos" data-page="filas"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18 M9 3v18 M9 15h12"/></svg><span>Subir pagos</span></a>
+              <a class="subitem-lateral page-link" href="/historico" data-page="historico"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6 M3 3v6h6 M12 7v5l3 2"/></svg><span>Pagos registrados</span></a>
             </div>
           </div>
         </div>
@@ -144,7 +120,29 @@
             </section>
           </section>
 
-          <section class="workspace-page" id="resultados" aria-labelledby="pageTitle" hidden>
+          <section class="workspace-page" id="filas" aria-labelledby="pageTitle" hidden>
+            <section class="panel siesa-acciones" aria-label="Acciones de Siesa">
+              <button class="action-button boton boton--plano siesa-accion" type="button" id="loadRowsButton">
+                Revisar Sheets
+                <small>Lee todas las filas y valida campos</small>
+                <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18 M9 3v18 M9 15h12"/></svg>
+              </button>
+              <button class="action-button boton boton--plano siesa-accion" type="button" id="preflightButton">
+                Preflight
+                <small>Revisa todo el lote antes de enviar</small>
+                <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H5v17h14V4h-4 M9 2h6v5H9Z M8 12l2 2 5-5 M8 18h8"/></svg>
+              </button>
+              <button class="action-button boton boton--plano siesa-accion" type="button" id="dryRunButton">
+                Probar simulacion
+                <small>Genera payload sin crear recibo</small>
+                <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 11 7-11 7Z"/></svg>
+              </button>
+              <button class="action-button danger boton boton--primario siesa-accion siesa-accion--enviar" type="button" id="sendButton" disabled>
+                Activar Siesa
+                <small>Crea todos los recibos pendientes validados</small>
+                <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z M22 2 11 13"/></svg>
+              </button>
+            </section>
             <section class="operator-panel panel" aria-live="polite">
               <div>
                 <span class="section-label">Resultado de la ultima accion</span>
@@ -155,9 +153,7 @@
                 <li>Sin accion ejecutada.</li>
               </ul>
             </section>
-          </section>
-
-          <section class="workspace-page" id="filas" aria-labelledby="pageTitle" hidden>
+          
             <section class="table-card panel">
               <div class="table-header">
                 <h3 class="panel__hd">Filas detectadas</h3>
@@ -189,9 +185,7 @@
                 </table>
               </div>
             </section>
-          </section>
-
-          <section class="workspace-page" id="integracion" aria-labelledby="pageTitle" hidden>
+          
             <section class="integration-context panel" id="launcherPanel" aria-live="polite">
               <div>
                 <span class="status-label">Modulo activo</span>
@@ -225,6 +219,7 @@
               </section>
             </details>
           </section>
+
           <section class="workspace-page" id="historico" aria-labelledby="pageTitle" hidden>
             <div class="history-metrics tarjetas">
               <article class="tarjeta history-metric"><span class="tarjeta__rotulo">Confirmados por la integración</span><strong class="tarjeta__valor" id="historyConfirmed">—</strong></article>
@@ -382,7 +377,7 @@
     <script src="/alegra.js?v=20261117-cuentas"></script>
     <script src="/users.js?v=20261223-permisos"></script>
     <script src="/alegra_pagos.js?v=20261223-pagos"></script>
-    <script src="/navigation.js?v=20261223-pagos"></script>
+    <script src="/navigation.js?v=20261223-siesa"></script>
 
   </body>
 </html>

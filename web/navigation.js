@@ -11,7 +11,7 @@
   const closeButton = document.querySelector("#closeSidebarButton");
   const collapseButton = document.querySelector("#collapseSidebarButton");
   const backdrop = document.querySelector("#sidebarBackdrop");
-  const actions = [...submenu.querySelectorAll(".action-button")];
+  const actions = [...document.querySelectorAll(".siesa-acciones .action-button")];
   const pageLinks = [...document.querySelectorAll("a[data-page]")];
   const pages = [...document.querySelectorAll(".workspace-page")];
   const pageTitle = document.querySelector("#pageTitle");
@@ -31,10 +31,8 @@
     "/configuracion": { id: "configuracion", title: "Configuración", description: "Apariencia y módulos de tu portal contable." },
     "/usuarios": { id: "usuarios", title: "Usuarios", description: "Personas con acceso a Siesa y Alegra. Solo los administradores las gestionan." },
     "/resumen": { id: "resumen", title: "Resumen operativo", description: "Estado de la conexión, pagos pendientes y pasos del proceso." },
-    "/resultados": { id: "resultados", title: "Resultados", description: "Consulta la respuesta y los avisos de la última acción ejecutada." },
-    "/pagos": { id: "filas", title: "Pagos y validación", description: "Revisa las filas de Sheets, sus referencias y el estado de cada pago." },
-    "/integracion": { id: "integracion", title: "Datos de integración", description: "Origen, destino y detalle técnico de la conexión contable." },
-    "/historico": { id: "historico", title: "Histórico de recibos", description: "Consulta los envíos recuperados, sus confirmaciones y las coincidencias por revisar." },
+    "/pagos": { id: "filas", title: "Subir pagos", description: "Revisa las filas de la hoja, valídalas y activa Siesa para crear los recibos de caja." },
+    "/historico": { id: "historico", title: "Pagos registrados", description: "Recibos enviados a Siesa, sus confirmaciones y las coincidencias por revisar." },
   };
   const mobile = window.matchMedia("(max-width: 900px)");
   let expanded = true;
@@ -131,6 +129,8 @@
   }
 
   function renderPage(focusHeading = false) {
+    // Resultados y Datos de integración quedaron dentro de «Subir pagos».
+    if (["/resultados", "/integracion"].includes(window.location.pathname)) window.history.replaceState({}, "", "/pagos" + window.location.search);
     const alegraMatch = window.location.pathname.match(/^\/alegra\/(antiguo|lidera|alianza|prosperar)\/(pagos|registrados|informe)$/);
     const route = alegraMatch
       ? { id: `alegra-${alegraMatch[2]}`, company: alegraMatch[1], title: alegraViews[alegraMatch[2]].title, description: alegraViews[alegraMatch[2]].description }
@@ -210,11 +210,10 @@
 
   for (const action of actions) {
     action.addEventListener("click", () => {
-      for (const item of actions) item.classList.toggle("subitem-lateral--activo", item === action);
-      navigate("/resultados", false);
+      // La respuesta aparece en esta misma página, debajo de los botones.
       const result = document.querySelector("#resultTitle");
       result.tabIndex = -1;
-      if (mobile.matches) result.focus({ preventScroll: true });
+      result.closest(".operator-panel").scrollIntoView({ behavior: "smooth", block: "nearest" });
     });
   }
 
