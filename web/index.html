@@ -6,7 +6,7 @@
     <title>Avanzar | Siesa y Alegra</title>
     <link rel="stylesheet" href="/styles.css?v=20261112-login">
     <link rel="stylesheet" href="/portal.css?v=20261222-salir">
-    <link rel="stylesheet" href="/alegra_pagos.css?v=20261223-siesa">
+    <link rel="stylesheet" href="/alegra_pagos.css?v=20261223-token">
     <script src="/embed.js?v=20261201-portal"></script>
   </head>
   <body class="app-ui siesa-ui">
@@ -259,6 +259,7 @@
       <div><dt>Egresos listos</dt><dd id="pagosEgresos">$ 0</dd></div>
       <div><dt>Conexión Alegra</dt><dd><span class="pildora" id="pagosConexion">Consultando…</span></dd></div>
     </dl>
+    <p class="pagos-motivo" id="pagosConexionMotivo" role="status" hidden></p>
     <div class="pagos-acciones">
       <button class="boton boton--plano" type="button" id="pagosAgregarFila">+ Agregar fila</button>
       <button class="boton boton--plano" type="button" id="pagosCuentaBoton" data-send-only>Agregar cuenta contable</button>
@@ -373,7 +374,7 @@
     <script src="/app.js?v=20261112-login"></script>
     <script src="/history.js?v=20261112-login"></script>
     <script src="/users.js?v=20261223-permisos"></script>
-    <script src="/alegra_pagos.js?v=20261223-pagos"></script>
+    <script src="/alegra_pagos.js?v=20261223-token"></script>
     <script src="/navigation.js?v=20261223-sinmake"></script>
 
   </body>

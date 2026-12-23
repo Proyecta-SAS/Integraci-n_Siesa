@@ -171,6 +171,10 @@
     const pill = $('#pagosConexion');
     pill.className = 'pildora ' + (state.simulated ? 'pildora--info' : state.configured ? 'pildora--ok' : 'pildora--pendiente');
     pill.textContent = state.simulated ? 'Simulada (no envía)' : state.configured ? 'Conectada' : 'Pendiente de credenciales';
+    pill.title = state.reason || '';
+    const reason = $('#pagosConexionMotivo');
+    reason.textContent = state.configured ? '' : state.reason;
+    reason.hidden = state.configured || !state.reason;
     document.querySelectorAll('#alegra-pagos [data-send-only]').forEach(button => {
       button.hidden = !state.canSend || (button.hasAttribute('data-real-only') && (!state.configured || state.simulated));
     });
@@ -193,6 +197,7 @@
     state.canSend = data.can_send;
     state.configured = data.configured;
     state.simulated = data.simulated;
+    state.reason = data.reason || '';
     state.job = data.job;
     const local = state.rows.filter(row => !row.id && Object.values(row.data).some(Boolean));
     state.rows = [...data.rows.map(view => adopt(view)), ...local];
