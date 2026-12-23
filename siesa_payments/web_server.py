@@ -22,12 +22,21 @@ from .state import SyncState
 from .sync import PaymentSyncService, SendCooldownError
 from .validation import PaymentValidator
 from .application import Application
-from .auth import ADMIN, COOKIE, SESSION_SECONDS
+from .auth import ADMIN, COOKIE, SESSION_SECONDS, can_open, can_send, company_list
 from .database import DatabaseUnavailable
 from .alegra import AlegraError
+from .alegra_pagos import PagosError
+import re
 from .oidc import STATE_COOKIE, STATE_COOKIE_PATH, LOGIN_SECONDS, AccessDenied, OIDCError, frame_ancestors
 from html import escape
 
+
+ALEGRA_API = re.compile(r"^/api/alegra/(antiguo|lidera|alianza|prosperar)/([a-z/0-9]+)$")
+ALEGRA_PAGE = re.compile(r"^/alegra/(antiguo|lidera|alianza|prosperar)/(pagos|registrados|informe)$")
+# Activadores Make (mientras se migra): clave del activador -> empresa del permiso.
+ACTIVATOR_COMPANY = {"alegra_antiguo": "antiguo", "alegra_lidera": "lidera", "alegra_alianza": "alianza", "alegra_prosperar": "prosperar"}
+SIESA_READ = {"/api/history", "/api/status", "/api/sync/job", "/api/payments", "/api/preflight", "/api/audit"}
+SIESA_WRITE = {"/api/sync/dry-run", "/api/sync/send"}
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB_ROOT = ROOT / "web"
@@ -404,8 +413,9 @@ class AppHandler(BaseHTTPRequestHandler):
                 self._json({"ok": False, "error": "Debes iniciar sesion"}, status=HTTPStatus.UNAUTHORIZED)
             else:
                 from urllib.parse import urlencode
-                allowed = {"/resumen", "/resultados", "/pagos", "/integracion", "/historico", "/alegra", "/configuracion", "/usuarios"}
-                self._redirect("/login?" + urlencode({"next": parsed.path if parsed.path in allowed else "/resumen"}))
+                allowed = {"/inicio", "/resumen", "/resultados", "/pagos", "/integracion", "/historico", "/alegra", "/configuracion", "/usuarios"}
+                target = parsed.path if parsed.path in allowed or ALEGRA_PAGE.match(parsed.path) else "/inicio"
+                self._redirect("/login?" + urlencode({"next": target}))
             return None
         if write and (not self._same_origin() or not self._app().auth.valid_csrf(session, self.headers.get("X-CSRF-Token", ""))):
             self._json({"ok": False, "error": "Solicitud no autorizada; recarga la pagina"}, status=HTTPStatus.FORBIDDEN)
@@ -418,6 +428,88 @@ class AppHandler(BaseHTTPRequestHandler):
             return True
         self._json({"ok": False, "error": "Solo un administrador puede gestionar usuarios"}, status=HTTPStatus.FORBIDDEN)
         return False
+
+    def _forbid(self, message="No tienes permiso para esta acción"):
+        self._json({"ok": False, "error": message}, status=HTTPStatus.FORBIDDEN)
+
+    def _alegra_get(self, session, company, action, parsed):
+        """GET del módulo de pagos Alegra; True si la ruta existe."""
+        pagos = self._app().pagos
+        params = {key: values[0] for key, values in parse_qs(parsed.query).items()}
+        if not can_open(session, company):
+            self._forbid("No tienes acceso a esta empresa")
+            return True
+        if action == "filas":
+            self._json({"ok": True, **pagos.drafts(company), "can_send": can_send(session, company)})
+        elif action == "catalogos":
+            self._json({"ok": True, **pagos.catalogs(company)})
+        elif action == "envio":
+            self._json({"ok": True, "job": pagos.job(company)})
+        elif action == "catalogos/estado":
+            self._json({"ok": True, "job": pagos.catalog_job(company)})
+        elif action == "registrados":
+            self._json({"ok": True, **pagos.registered(company, params)})
+        elif action.startswith("registrados/") and re.fullmatch(r"registrados/[a-f0-9]{32}", action):
+            self._json({"ok": True, "pago": pagos.registered_detail(company, action.split("/")[1])})
+        elif action == "informe":
+            self._json({"ok": True, **pagos.report(company, params)})
+        elif action == "conexion":
+            if not can_send(session, company):
+                self._forbid()
+            else:
+                self._json({"ok": True, **pagos.check_connection(company)})
+        else:
+            return False
+        return True
+
+    def _alegra_post(self, session, company, action):
+        pagos, user = self._app().pagos, session["email"]
+        if not can_open(session, company):
+            self._forbid("No tienes acceso a esta empresa")
+            return True
+        sender_only = {"enviar", "catalogos", "catalogos/importar", "catalogos/alegra", "filas/revision"}
+        if action in sender_only and not can_send(session, company):
+            self._forbid("Solo contabilidad o un administrador pueden hacer esto")
+            return True
+        if action == "enviar":
+            self._json({"ok": True, "job": pagos.start_send(company, user)}, status=HTTPStatus.ACCEPTED)
+            return True
+        if action == "catalogos/importar":
+            self._json({"ok": True, "counts": pagos.import_catalogs(company, user)})
+            return True
+        if action == "catalogos/alegra":
+            self._json({"ok": True, "counts": pagos.import_from_alegra(company, user)}, status=HTTPStatus.ACCEPTED)
+            return True
+        data = self._json_body(2_000_000 if action == "filas" else 4096)
+        if data is None:
+            return True
+        if action == "filas":
+            self._json({"ok": True, **pagos.save_drafts(company, data.get("rows"), user)})
+        elif action == "filas/eliminar":
+            self._json({"ok": True, **pagos.delete_draft(company, str(data.get("id", "")), user)})
+        elif action == "filas/revision":
+            self._json({"ok": True, **pagos.resolve_review(company, str(data.get("id", "")), data.get("action"), user,
+                                                             data.get("alegra_id", ""))})
+        elif action == "catalogos":
+            entry = pagos.add_catalog_entry(company, data.get("kind", "concepto"), data.get("name"), data.get("id"), user)
+            self._json({"ok": True, "entry": entry}, status=HTTPStatus.CREATED)
+        else:
+            return False
+        return True
+
+    def _update_access(self, session):
+        if not self._is_admin(session):
+            return
+        data = self._json_body(2048)
+        if data is None:
+            return
+        try:
+            result = self._app().auth.update_access(str(data.get("id", "")), data.get("role"), data.get("companies"),
+                                                    actor_id=session["id"])
+        except ValueError as exc:
+            self._json({"ok": False, "error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
+            return
+        self._json({"ok": True, **result})
 
     def _json_body(self, limit):
         """JSON object of a same-origin request (already checked by _require_user), or None."""
@@ -440,12 +532,12 @@ class AppHandler(BaseHTTPRequestHandler):
         if data is None:
             return
         email, name, password = data.get("email"), data.get("name"), data.get("password")
-        role = data.get("role", "usuario")
+        role = data.get("role", "contabilidad")
         if not all(isinstance(value, str) for value in (email, name, password, role)):
             self._json({"ok": False, "error": "Solicitud no válida"}, status=HTTPStatus.BAD_REQUEST)
             return
         try:
-            user = self._app().auth.add_user(email, password, role, name=name)
+            user = self._app().auth.add_user(email, password, role, name=name, companies=data.get("companies", "*"))
         except ValueError as exc:
             self._json({"ok": False, "error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
             return
@@ -605,8 +697,9 @@ class AppHandler(BaseHTTPRequestHandler):
             if not session:
                 return
             if parsed.path == "/api/auth/me":
-                self._json({"ok": True, "user": {"id": session["id"], "email": session["email"], "role": session["role"]},
-                            "csrf_token": session["csrf_token"]})
+                self._json({"ok": True, "user": {"id": session["id"], "email": session["email"], "name": session.get("name") or "",
+                            "role": session["role"], "companies": company_list(session.get("companies")) if session["role"] != ADMIN
+                            else company_list("*")}, "csrf_token": session["csrf_token"]})
                 return
             if parsed.path == "/api/users":
                 if self._is_admin(session):
@@ -614,6 +707,16 @@ class AppHandler(BaseHTTPRequestHandler):
                 return
             if parsed.path == "/usuarios" and session["role"] != ADMIN:
                 self._redirect("/resumen")
+                return
+            if parsed.path == "/api/alegra/inicio":
+                keys = [key for key in ("antiguo", "lidera", "alianza", "prosperar") if can_open(session, key)]
+                self._json({"ok": True, "companies": self._app().pagos.overview(keys), "siesa": can_open(session, "siesa_alianza")})
+                return
+            match = ALEGRA_API.match(parsed.path)
+            if match and self._alegra_get(session, match.group(1), match.group(2), parsed):
+                return
+            if parsed.path in SIESA_READ and not can_open(session, "siesa_alianza"):
+                self._forbid("No tienes acceso a Siesa")
                 return
             if parsed.path == "/api/alegra/status":
                 self._json(self._app().alegra.status())
@@ -654,6 +757,8 @@ class AppHandler(BaseHTTPRequestHandler):
             self._static(parsed.path)
         except DatabaseUnavailable:
             self._json({"ok": False, "error": "La base de datos no esta disponible. Intenta nuevamente."}, status=HTTPStatus.SERVICE_UNAVAILABLE)
+        except PagosError as exc:
+            self._json({"ok": False, "error": str(exc)}, status=HTTPStatus(exc.status))
         except ValueError as exc:
             self._json({"ok": False, "error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
         except Exception as exc:
@@ -675,6 +780,15 @@ class AppHandler(BaseHTTPRequestHandler):
             if parsed.path == "/api/users":
                 self._create_user(session)
                 return
+            if parsed.path == "/api/users/acceso":
+                self._update_access(session)
+                return
+            match = ALEGRA_API.match(parsed.path)
+            if match and self._alegra_post(session, match.group(1), match.group(2)):
+                return
+            if parsed.path in SIESA_WRITE and not can_send(session, "siesa_alianza"):
+                self._forbid("Solo contabilidad o un administrador pueden enviar a Siesa")
+                return
             if parsed.path == "/api/alegra/activate":
                 try:
                     size = int(self.headers.get("Content-Length", "0"))
@@ -685,6 +799,10 @@ class AppHandler(BaseHTTPRequestHandler):
                     payload = json.loads(self.rfile.read(size))
                 except (ValueError, UnicodeError):
                     self._json({"ok": False, "error": "Solicitud no válida"}, status=HTTPStatus.BAD_REQUEST)
+                    return
+                company = ACTIVATOR_COMPANY.get(payload.get("tipo")) if isinstance(payload, dict) else None
+                if company and not can_send(session, company):
+                    self._forbid("Solo contabilidad o un administrador pueden ejecutar este activador")
                     return
                 self._json(self._app().alegra.activate(payload))
                 return
@@ -700,6 +818,8 @@ class AppHandler(BaseHTTPRequestHandler):
             self._json({"ok": False, "error": "endpoint no encontrado"}, status=HTTPStatus.NOT_FOUND)
         except DatabaseUnavailable:
             self._json({"ok": False, "error": "La base de datos no esta disponible. Intenta nuevamente."}, status=HTTPStatus.SERVICE_UNAVAILABLE)
+        except PagosError as exc:
+            self._json({"ok": False, "error": str(exc)}, status=HTTPStatus(exc.status))
         except AlegraError as exc:
             self._json({"ok": False, "status": "bloqueado" if exc.status == 429 else "error",
                         "error": str(exc), "retry_after_seconds": exc.remaining}, status=HTTPStatus(exc.status))
@@ -728,8 +848,8 @@ class AppHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def _static(self, path: str) -> None:
-        page_paths = {"", "/", "/resumen", "/resultados", "/pagos", "/integracion", "/historico", "/alegra", "/configuracion", "/usuarios"}
-        relative = "index.html" if path in page_paths else path.lstrip("/")
+        page_paths = {"", "/", "/inicio", "/resumen", "/resultados", "/pagos", "/integracion", "/historico", "/alegra", "/configuracion", "/usuarios"}
+        relative = "index.html" if path in page_paths or ALEGRA_PAGE.match(path) else path.lstrip("/")
         target = (WEB_ROOT / relative).resolve()
         if WEB_ROOT not in target.parents and target != WEB_ROOT:
             self.send_error(HTTPStatus.FORBIDDEN.value)

@@ -47,6 +47,31 @@ SCHEMA = (
         prefix_hash TEXT NOT NULL, updated_at BIGINT NOT NULL)""",
     """CREATE TABLE IF NOT EXISTS ledger_import_errors (
         id TEXT PRIMARY KEY, source_path TEXT NOT NULL, error TEXT NOT NULL)""",
+    # Módulo de pagos Alegra: catálogos, filas por subir, pagos registrados y trazabilidad.
+    """CREATE TABLE IF NOT EXISTS alegra_catalogo (
+        company TEXT NOT NULL, kind TEXT NOT NULL, external_id TEXT NOT NULL, name TEXT NOT NULL,
+        source TEXT NOT NULL DEFAULT 'hoja', created_by TEXT NOT NULL DEFAULT '', created_at BIGINT NOT NULL,
+        PRIMARY KEY(company, kind, external_id))""",
+    """CREATE TABLE IF NOT EXISTS alegra_borradores (
+        id TEXT PRIMARY KEY, company TEXT NOT NULL, position BIGINT NOT NULL, data TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'borrador', error TEXT NOT NULL DEFAULT '', attempt TEXT NOT NULL DEFAULT '',
+        contact_id TEXT NOT NULL DEFAULT '', created_by TEXT NOT NULL, created_at BIGINT NOT NULL,
+        updated_by TEXT NOT NULL, updated_at BIGINT NOT NULL)""",
+    """CREATE TABLE IF NOT EXISTS alegra_registros (
+        id TEXT PRIMARY KEY, company TEXT NOT NULL, draft_id TEXT NOT NULL UNIQUE,
+        alegra_payment_id TEXT NOT NULL DEFAULT '', alegra_contact_id TEXT NOT NULL DEFAULT '',
+        contact_created INTEGER NOT NULL DEFAULT 0, kind TEXT NOT NULL, amount TEXT NOT NULL,
+        payment_date TEXT NOT NULL, data TEXT NOT NULL, request TEXT NOT NULL, response TEXT NOT NULL,
+        simulated INTEGER NOT NULL DEFAULT 0, created_by TEXT NOT NULL, created_at BIGINT NOT NULL,
+        sent_by TEXT NOT NULL, sent_at BIGINT NOT NULL)""",
+    """CREATE TABLE IF NOT EXISTS alegra_auditoria (
+        id TEXT PRIMARY KEY, company TEXT NOT NULL, occurred_at BIGINT NOT NULL, user_email TEXT NOT NULL,
+        action TEXT NOT NULL, reference TEXT NOT NULL DEFAULT '', detail TEXT NOT NULL DEFAULT '')""",
+    """CREATE TABLE IF NOT EXISTS alegra_envios (
+        company TEXT PRIMARY KEY, token TEXT NOT NULL DEFAULT '', locked_until BIGINT NOT NULL DEFAULT 0)""",
+    "CREATE INDEX IF NOT EXISTS alegra_borrador_idx ON alegra_borradores(company, position)",
+    "CREATE INDEX IF NOT EXISTS alegra_registro_idx ON alegra_registros(company, payment_date)",
+    "CREATE INDEX IF NOT EXISTS alegra_auditoria_idx ON alegra_auditoria(company, occurred_at)",
     "CREATE INDEX IF NOT EXISTS receipt_date_idx ON ledger_receipts(payment_date, id)",
     "CREATE INDEX IF NOT EXISTS receipt_key_idx ON ledger_events(activator, payment_key)",
     "CREATE INDEX IF NOT EXISTS receipt_match_idx ON ledger_receipts(identity_number, payment_date, amount)",
@@ -58,6 +83,13 @@ ADDED_COLUMNS = (
     ("app_users", "role", "TEXT NOT NULL DEFAULT 'usuario'"),
     ("app_users", "last_login_at", "BIGINT"),
     ("app_users", "name", "TEXT NOT NULL DEFAULT ''"),
+    ("app_users", "companies", "TEXT NOT NULL DEFAULT '*'"),
+)
+
+# Run after the columns exist. The former "usuario" role keeps every permission it had:
+# it becomes "contabilidad" (enter and send payments in every company).
+MIGRATIONS = (
+    "UPDATE app_users SET role='contabilidad' WHERE role='usuario'",
 )
 
 
@@ -125,6 +157,8 @@ class Database:
                     conn.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {column} {definition}")
                 elif column not in {row["name"] for row in conn.execute(f"PRAGMA table_info({table})").fetchall()}:
                     conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+            for sql in MIGRATIONS:
+                conn.execute(sql)
 
     def ping(self):
         with self.transaction() as conn:

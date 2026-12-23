@@ -12,6 +12,9 @@ from siesa_payments import web_server
 from siesa_payments.state import write_json_atomic
 
 
+SESSION = {"id": "1", "email": "contabilidad@example.test", "role": "contabilidad", "companies": "*"}
+
+
 class SendJobTests(TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -53,6 +56,7 @@ class SendJobTests(TestCase):
 
     def test_post_returns_202_before_siesa_finishes_and_repeated_click_reuses_job(self):
         handler = Mock(path="/api/sync/send?activator=alianza")
+        handler._require_user.return_value = SESSION
         with patch.object(web_server, "start_send", side_effect=lambda **kwargs:
                           self.jobs.start(self.state, "alianza", self.runner)):
             web_server.AppHandler.do_POST(handler)
@@ -105,6 +109,7 @@ class SendJobTests(TestCase):
         self.assertTrue(self.entered.wait(timeout=2))
         runtime = Mock(state_file=self.state)
         handler = Mock(path="/api/sync/job?activator=alianza")
+        handler._require_user.return_value = SESSION
         with patch.object(web_server, "SEND_JOBS", self.jobs), patch.object(
                 web_server, "_runtime_for_request", return_value=runtime):
             web_server.AppHandler.do_GET(handler)

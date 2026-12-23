@@ -6,6 +6,7 @@ from pathlib import Path
 
 from .auth import Auth
 from .alegra import AlegraActivators
+from .alegra_pagos import AlegraPagos
 from .config import RuntimeConfig
 from .database import Database
 from .ledger import Archive, Ledger
@@ -23,6 +24,7 @@ class Application:
         self.db.initialize()
         self.auth = Auth(self.db)
         self.alegra = AlegraActivators(self.db)
+        self.pagos = AlegraPagos(self.db)
         self.sso = SSOLogin.from_env(self.db, self.auth)
         self.auth.bootstrap(os.getenv("SIESA_BOOTSTRAP_ADMIN_EMAIL", ""), os.getenv("SIESA_BOOTSTRAP_ADMIN_PASSWORD_HASH", ""))
         if os.getenv("SIESA_ADMIN_PASSWORD_RESET_HASH"):

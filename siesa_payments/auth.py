@@ -16,7 +16,44 @@ COOKIE = "siesa_session"
 SESSION_SECONDS = 8 * 60 * 60
 ITERATIONS = 600_000
 ADMIN = "administrador"
-ROLES = (ADMIN, "usuario")
+ACCOUNTING = "contabilidad"
+DATA_ENTRY = "digitador"
+ROLES = (ADMIN, ACCOUNTING, DATA_ENTRY)
+# Modules a user can be given access to. "*" (the default) means all of them.
+COMPANIES = ("siesa_alianza", "antiguo", "lidera", "alianza", "prosperar")
+
+
+def role_of(value) -> str:
+    """Current role name; the former "usuario" role is "contabilidad"."""
+    return ACCOUNTING if value == "usuario" else value
+
+
+def normalize_companies(value) -> str:
+    """Stored form of the modules a user can open: "*" or a sorted comma list."""
+    if value in (None, "*", ["*"]):
+        return "*"
+    if isinstance(value, str):
+        value = [item for item in value.split(",") if item.strip()]
+    if not isinstance(value, (list, tuple)) or not all(isinstance(item, str) for item in value):
+        raise ValueError("Empresas no validas")
+    items = sorted({item.strip() for item in value})
+    if not items or any(item not in COMPANIES for item in items):
+        raise ValueError("Selecciona al menos una empresa valida")
+    return "*" if set(items) == set(COMPANIES) else ",".join(items)
+
+
+def company_list(stored) -> list[str]:
+    return list(COMPANIES) if not stored or stored == "*" else [item for item in str(stored).split(",") if item in COMPANIES]
+
+
+def can_open(session, company: str) -> bool:
+    """Administrators open every module; other accounts only their assigned ones."""
+    return bool(session) and (role_of(session.get("role")) == ADMIN or company in company_list(session.get("companies", "*")))
+
+
+def can_send(session, company: str) -> bool:
+    """Sending to Alegra or Siesa and editing catalogs: contabilidad and administrators."""
+    return can_open(session, company) and role_of(session.get("role")) in (ADMIN, ACCOUNTING)
 
 
 def password_hash(password: str) -> str:
@@ -120,6 +157,7 @@ class Auth:
 
     def set_role(self, email: str, role: str) -> None:
         email = normalize_email(email)
+        role = role_of(role)
         if role not in ROLES:
             raise ValueError("Rol no valido")
         # The transaction turns any exception into DatabaseUnavailable: decide inside, raise after.
@@ -130,7 +168,23 @@ class Auth:
         if not user:
             raise ValueError("Usuario no encontrado")
 
-    def add_user(self, email, password, role="usuario", *, name):
+    def update_access(self, user_id, role, companies, *, actor_id):
+        """Change the role and modules of an account (user module). Returns the stored values."""
+        role = role_of(role)
+        if role not in ROLES:
+            raise ValueError("Rol no valido")
+        companies = normalize_companies(companies)
+        if user_id == actor_id and role != ADMIN:
+            raise ValueError("No puedes quitarte el rol de administrador")
+        with self.db.transaction() as conn:
+            user = conn.execute("SELECT id FROM app_users WHERE id=?", (user_id,)).fetchone()
+            if user:
+                conn.execute("UPDATE app_users SET role=?, companies=? WHERE id=?", (role, companies, user_id))
+        if not user:
+            raise ValueError("Usuario no encontrado")
+        return {"role": role, "companies": company_list(companies)}
+
+    def add_user(self, email, password, role=ACCOUNTING, *, name, companies="*"):
         """Create, from the user module, an account with name, e-mail and password.
 
         It signs in at /login with e-mail and password and, if the person has an
@@ -144,28 +198,32 @@ class Auth:
             raise ValueError("Escribe un correo valido") from None
         if "@" not in email:
             raise ValueError("Escribe un correo valido")
+        role = role_of(role)
         if role not in ROLES:
             raise ValueError("Rol no valido")
+        companies = normalize_companies(companies)
         with self.db.transaction() as conn:
             exists = conn.execute("SELECT 1 FROM app_users WHERE email=?", (email,)).fetchone()
         if exists:
             return None
         encoded = password_hash(password)  # Validates 12 to 256 characters.
-        user = {"id": uuid4().hex, "email": email, "name": name, "role": role, "created_at": int(time.time())}
+        user = {"id": uuid4().hex, "email": email, "name": name, "role": role, "created_at": int(time.time()),
+                "companies": company_list(companies)}
         with self.db.transaction() as conn:
             # Checked again: another request may have created it while hashing.
             if conn.execute("SELECT 1 FROM app_users WHERE email=?", (email,)).fetchone():
                 return None
-            conn.execute("INSERT INTO app_users(id,email,password_hash,created_at,role,name) VALUES(?,?,?,?,?,?)",
-                         (user["id"], email, encoded, user["created_at"], role, name))
+            conn.execute("INSERT INTO app_users(id,email,password_hash,created_at,role,name,companies) VALUES(?,?,?,?,?,?,?)",
+                         (user["id"], email, encoded, user["created_at"], role, name, companies))
         return user
 
     def list_users(self):
         with self.db.transaction() as conn:
-            rows = conn.execute("""SELECT u.id,u.email,u.name,u.role,u.active,u.created_at,u.last_login_at,u.password_hash,
+            rows = conn.execute("""SELECT u.id,u.email,u.name,u.role,u.companies,u.active,u.created_at,u.last_login_at,u.password_hash,
                 EXISTS(SELECT 1 FROM user_identities i WHERE i.user_id=u.id) AS linked
                 FROM app_users u ORDER BY u.email""").fetchall()
-        return [{"id": row["id"], "email": row["email"], "name": row["name"], "role": row["role"], "active": bool(row["active"]),
+        return [{"id": row["id"], "email": row["email"], "name": row["name"], "role": role_of(row["role"]),
+                 "companies": company_list(row["companies"]), "active": bool(row["active"]),
                  "created_at": row["created_at"], "last_login_at": row["last_login_at"],
                  "access": "contrasena" if row["password_hash"].startswith("pbkdf2_sha256$") else "avanzar",
                  "linked": bool(row["linked"])} for row in rows]
@@ -176,8 +234,8 @@ class Auth:
         with self.db.transaction() as conn:
             if conn.execute("SELECT id FROM app_users WHERE email=?", (email,)).fetchone():
                 raise ValueError("El usuario ya existe")
-            conn.execute("INSERT INTO app_users(id,email,password_hash,created_at) VALUES(?,?,?,?)",
-                         (uuid4().hex, email, encoded, int(time.time())))
+            conn.execute("INSERT INTO app_users(id,email,password_hash,created_at,role) VALUES(?,?,?,?,?)",
+                         (uuid4().hex, email, encoded, int(time.time()), ACCOUNTING))
 
     def has_users(self):
         with self.db.transaction() as conn:
@@ -223,7 +281,7 @@ class Auth:
         conn.execute("INSERT INTO app_sessions(token_hash,user_id,csrf_token,expires_at,created_at) VALUES(?,?,?,?,?)",
                      (digest_token(token), user["id"], csrf, now + SESSION_SECONDS, now))
         conn.execute("UPDATE app_users SET last_login_at=? WHERE id=?", (now, user["id"]))
-        return {"token": token, "csrf_token": csrf, "user": {"id": user["id"], "email": user["email"], "role": user["role"]}}
+        return {"token": token, "csrf_token": csrf, "user": {"id": user["id"], "email": user["email"], "role": role_of(user["role"])}}
 
     def sso_session(self, issuer: str, subject: str, email):
         """Open a session for a validated Keycloak identity.
@@ -273,8 +331,8 @@ class Auth:
                 conn.execute("UPDATE app_users SET active=1 WHERE id=?", (user["id"],))
                 return False
             # "!" is not a valid PBKDF2 hash, so this account can never use the password form.
-            conn.execute("INSERT INTO app_users(id,email,password_hash,created_at) VALUES(?,?,?,?)",
-                         (uuid4().hex, email, "!sso", int(time.time())))
+            conn.execute("INSERT INTO app_users(id,email,password_hash,created_at,role) VALUES(?,?,?,?,?)",
+                         (uuid4().hex, email, "!sso", int(time.time()), ACCOUNTING))
             return True
 
     def deactivate_user(self, email):
@@ -296,10 +354,14 @@ class Auth:
         except Exception:
             return None
         with self.db.transaction() as conn:
-            row = conn.execute("""SELECT s.token_hash,s.csrf_token,u.id,u.email,u.role FROM app_sessions s
+            row = conn.execute("""SELECT s.token_hash,s.csrf_token,u.id,u.email,u.name,u.role,u.companies FROM app_sessions s
                 JOIN app_users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND u.active=1""",
                 (digest_token(token), int(time.time()))).fetchone()
-            return dict(row) if row else None
+        if not row:
+            return None
+        session = dict(row)
+        session["role"] = role_of(session["role"])
+        return session
 
     def logout(self, session):
         with self.db.transaction() as conn:

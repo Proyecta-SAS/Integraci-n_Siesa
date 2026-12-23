@@ -11,6 +11,17 @@
     document.querySelector('#authAvatar').textContent = data.user.email[0].toUpperCase();
     // The server checks the role on every user request; this only shows the link.
     document.querySelector('#usersMenuLink').hidden = data.user.role !== 'administrador';
+    // Solo muestra los módulos asignados; el servidor también rechaza los demás.
+    auth.user = data.user;
+    const allowed = new Set(data.user.companies || []);
+    const siesa = allowed.has('siesa_alianza');
+    for (const selector of ['#siesaSection', '#backButton', '#alianzaMenuGroup']) document.querySelector(selector).hidden = !siesa;
+    let alegraVisible = 0;
+    document.querySelectorAll('[data-alegra-group]').forEach(group => {
+      group.hidden = !allowed.has(group.dataset.alegraGroup);
+      if (!group.hidden) alegraVisible += 1;
+    });
+    document.querySelector('#alegraSection').hidden = alegraVisible === 0;
     return data;
   });
   // The operational requests await this same promise, so no POST races session initialization.

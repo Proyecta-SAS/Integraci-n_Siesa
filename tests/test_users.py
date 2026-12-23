@@ -58,13 +58,13 @@ class UserAccountTests(TestCase):
         self.db.initialize()
         self.db.initialize()  # Restarting never fails nor repeats the change.
         auth = Auth(self.db)
-        self.assertEqual(self.role(EMAIL), 'usuario')
+        self.assertEqual(self.role(EMAIL), 'contabilidad')  # el antiguo rol «usuario»
         self.assertTrue(auth.ensure_admin(EMAIL))
         self.assertEqual(self.role(EMAIL), 'administrador')
-        self.assertEqual(self.role(OPERATOR), 'usuario')
+        self.assertEqual(self.role(OPERATOR), 'contabilidad')
         # With an administrator already present nobody else is promoted.
         self.assertFalse(auth.ensure_admin(OPERATOR))
-        self.assertEqual(self.role(OPERATOR), 'usuario')
+        self.assertEqual(self.role(OPERATOR), 'contabilidad')
 
     def test_new_users_sign_in_only_with_avanzar_and_appear_in_the_list(self):
         self.db.initialize()
@@ -99,7 +99,7 @@ class UserAccountTests(TestCase):
         self.assertEqual(person['name'], 'Ana María Pérez')
         self.assertEqual(users[EMAIL]['name'], '')
         self.assertEqual((person['role'], person['access'], person['active'], person['linked']),
-                         ('usuario', 'contrasena', True, False))
+                         ('contabilidad', 'contrasena', True, False))
         self.assertNotIn('password_hash', person)
 
     def test_set_role_changes_an_existing_account_only(self):
@@ -234,7 +234,7 @@ class UsersHTTPTests(TestCase):
         self.assertEqual(status, 200)
         users = {item['email']: item for item in json.loads(raw)['users']}
         self.assertEqual(set(users), {EMAIL, OPERATOR, 'nueva@avanzarsoluciones.com', 'jefa@avanzarsoluciones.com'})
-        self.assertEqual(users['nueva@avanzarsoluciones.com']['role'], 'usuario')
+        self.assertEqual(users['nueva@avanzarsoluciones.com']['role'], 'contabilidad')
         self.assertEqual(users['nueva@avanzarsoluciones.com']['name'], 'Nueva Persona')
         self.assertEqual(users['jefa@avanzarsoluciones.com']['name'], 'La Jefa')
         self.assertEqual(users['jefa@avanzarsoluciones.com']['role'], 'administrador')
@@ -266,7 +266,7 @@ class UsersHTTPTests(TestCase):
     def test_regular_users_cannot_see_or_create_users(self):
         cookie, csrf = self.login(OPERATOR)
         status, _, raw = self.request('GET', '/api/auth/me', cookie=cookie)
-        self.assertEqual(json.loads(raw)['user']['role'], 'usuario')
+        self.assertEqual(json.loads(raw)['user']['role'], 'contabilidad')
         status, headers, _ = self.request('GET', '/usuarios', cookie=cookie)
         self.assertEqual((status, headers['Location']), (303, '/resumen'))
         self.assertEqual(self.request('GET', '/api/users', cookie=cookie)[0], 403)
@@ -281,10 +281,10 @@ class UsersHTTPTests(TestCase):
         self.create(cookie, csrf, {'name': 'Nueva Persona', 'email': 'nueva@avanzarsoluciones.com'})
         status, _, raw = self.request('POST', '/api/auth/login', {'email': 'nueva@avanzarsoluciones.com', 'password': NEW_PASSWORD}, origin=self.origin)
         self.assertEqual(status, 200)
-        self.assertEqual(json.loads(raw)['user']['role'], 'usuario')
+        self.assertEqual(json.loads(raw)['user']['role'], 'contabilidad')
         self.assertEqual(self.request('POST', '/api/auth/login', {'email': 'nueva@avanzarsoluciones.com', 'password': PASSWORD}, origin=self.origin)[0], 401)
         session = self.app.auth.sso_session('https://keycloak.example/realms/avanzar', 'sub-1', 'nueva@avanzarsoluciones.com')
-        self.assertEqual(session['user']['role'], 'usuario')
+        self.assertEqual(session['user']['role'], 'contabilidad')
         users = {item['email']: item for item in self.app.auth.list_users()}
         self.assertTrue(users['nueva@avanzarsoluciones.com']['linked'])
         self.assertIsNotNone(users['nueva@avanzarsoluciones.com']['last_login_at'])

@@ -17,7 +17,16 @@
   const pageTitle = document.querySelector("#pageTitle");
   const pageDescription = document.querySelector("#pageDescription");
   const alegraCards = [...document.querySelectorAll(".alegra-card")];
+  const alegraLabels = { antiguo: "Alegra Antiguo", lidera: "Alegra Lidera", alianza: "Alegra Alianza", prosperar: "Alegra Prosperar" };
+  const alegraViews = {
+    pagos: { title: "Subir pagos", description: "Digita o pega los pagos como en la hoja y envíalos a Alegra." },
+    registrados: { title: "Pagos registrados", description: "Pagos que Alegra confirmó, con quién los digitó y quién los envió." },
+    informe: { title: "Informe", description: "Recibos registrados por mes: ingresos, egresos y total." },
+  };
+  const alegraGroups = [...document.querySelectorAll("[data-alegra-group]")];
+  const homeLink = document.querySelector("#homeLink");
   const routes = {
+    "/inicio": { id: "inicio", title: "Inicio", description: "Tus módulos de Siesa y Alegra, con lo que tienen pendiente." },
     "/alegra": { id: "alegra", title: "Activadores Alegra", description: "Activa Antiguo, Lidera, Alianza y Prosperar con confirmación y espera por cuenta." },
     "/configuracion": { id: "configuracion", title: "Configuración", description: "Apariencia y módulos de tu portal contable." },
     "/usuarios": { id: "usuarios", title: "Usuarios", description: "Personas con acceso a Siesa y Alegra. Solo los administradores las gestionan." },
@@ -102,8 +111,30 @@
     syncGroup();
   });
 
+  function setAlegraGroup(groupElement, open) {
+    const button = groupElement.querySelector(".alegra-grupo__boton");
+    groupElement.querySelector(".grupo-lateral__menu").hidden = !open;
+    groupElement.classList.toggle("grupo-lateral--abierto", open);
+    button.setAttribute("aria-expanded", String(open));
+  }
+
+  for (const groupElement of alegraGroups) {
+    groupElement.querySelector(".alegra-grupo__boton").addEventListener("click", () => {
+      if (!mobile.matches && document.body.classList.contains("lateral-colapsado")) {
+        document.body.classList.remove("lateral-colapsado");
+        updateCollapseLabel();
+        setAlegraGroup(groupElement, true);
+        return;
+      }
+      setAlegraGroup(groupElement, groupElement.querySelector(".grupo-lateral__menu").hidden);
+    });
+  }
+
   function renderPage(focusHeading = false) {
-    const route = routes[window.location.pathname] || routes["/resumen"];
+    const alegraMatch = window.location.pathname.match(/^\/alegra\/(antiguo|lidera|alianza|prosperar)\/(pagos|registrados|informe)$/);
+    const route = alegraMatch
+      ? { id: `alegra-${alegraMatch[2]}`, company: alegraMatch[1], title: alegraViews[alegraMatch[2]].title, description: alegraViews[alegraMatch[2]].description }
+      : routes[window.location.pathname] || routes["/inicio"];
     let title = route.title;
     let description = route.description;
     if (route.id === "alegra") {
@@ -121,10 +152,17 @@
     for (const page of pages) page.hidden = page.id !== route.id;
     pageTitle.textContent = title;
     pageDescription.textContent = description;
-    const siesaPage = !["alegra", "configuracion", "usuarios"].includes(route.id);
+    const siesaPage = !["alegra", "configuracion", "usuarios", "inicio"].includes(route.id) && !route.company;
     document.title = `${title} | Avanzar`;
     const systemLabel = document.querySelector("#moduleSystemLabel");
-    if (systemLabel) systemLabel.textContent = siesaPage ? "Siesa Alianza" : route.id === "alegra" ? title : "Portal contable";
+    if (systemLabel) systemLabel.textContent = siesaPage ? "Siesa Alianza" : route.company ? alegraLabels[route.company] : route.id === "alegra" ? title : "Portal contable";
+    const openCompany = route.company || (route.id === "alegra" ? window.location.hash.replace("#cuenta-", "") : "");
+    for (const groupElement of alegraGroups) {
+      const own = groupElement.dataset.alegraGroup === openCompany;
+      if (own) setAlegraGroup(groupElement, true);
+      groupElement.querySelector(".alegra-grupo__boton").classList.toggle("item-lateral--activo", own);
+    }
+    homeLink.classList.toggle("item-lateral--activo", route.id === "inicio");
     document.querySelector("#envPill").hidden = !siesaPage;
     if (!siesaPage) { expanded = false; syncGroup(); }
     if (route.id === "historico") window.dispatchEvent(new Event("siesa:history"));
@@ -133,7 +171,7 @@
     for (const link of pageLinks) {
       const current = link.dataset.page === route.id && (route.id === "alegra"
         ? window.location.hash === `#cuenta-${link.dataset.account}`
-        : !link.dataset.account);
+        : route.company ? link.dataset.company === route.company : !link.dataset.account && !link.dataset.company);
       link.classList.toggle("subitem-lateral--activo", current && link.classList.contains("subitem-lateral"));
       if (link.classList.contains("item-lateral")) link.classList.toggle("item-lateral--activo", current);
       if (current) link.setAttribute("aria-current", "page");
@@ -211,7 +249,7 @@
   syncDrawer();
   syncGroup();
   if (window.location.pathname === "/" || window.location.pathname === "/index.html") {
-    window.history.replaceState({}, "", "/resumen" + window.location.search);
+    window.history.replaceState({}, "", "/inicio" + window.location.search);
   }
   renderPage();
   // A page refresh resumes the original read sequence. Moving between pages

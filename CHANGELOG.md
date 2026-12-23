@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.6.0 - 2026-12-23
+
+- Agrega el módulo de pagos Alegra para Antiguo, Lidera, Alianza y Prosperar, que reemplaza las hojas «ALEGRA - …» y los escenarios Make:
+  - **Subir pagos**: una hoja con las mismas columnas (A:K y el bloque para crear contactos), listas con los catálogos de cada empresa y pegado desde Excel. Cada cambio se guarda y se valida solo.
+  - **Enviar a Alegra**: crea el contacto si la fila dice CREAR y registra el pago con el mismo cuerpo que usaba Make. Lo confirmado sale de la hoja; lo rechazado se queda con el error de Alegra.
+  - **Por revisar**: si Alegra no confirma la respuesta, la fila queda bloqueada hasta revisarla en Alegra (volver a intentar o marcarla registrada con su número). Un contacto ya creado no se vuelve a crear.
+  - **Pagos registrados**: búsqueda y filtros, con quién digitó, quién envió, lo que se envió y lo que respondió Alegra.
+  - **Informe**: total registrado, recibos y promedio por recibo; recibos por mes en valor COP o cantidad, separados en ingresos y egresos.
+- Catálogos: se importan de la pestaña «ID» de cada hoja y se conservan las cuentas agregadas con «Agregar cuenta contable» (nombre e ID, sin repetir ninguno de los dos).
+- Agrega la página Inicio y el menú Alegra por empresa. El activador Make queda disponible en cada empresa mientras se migra.
+- Roles **administrador**, **contabilidad** (digita y envía) y **digitador** (solo digita), con las empresas que puede abrir cada usuario. El servidor valida rol y empresa en cada solicitud, también en Siesa y en los activadores. El antiguo rol «usuario» pasa a contabilidad con todas las empresas.
+- Credenciales de la API por empresa: `ALEGRA_API_EMAIL_<EMPRESA>` y `ALEGRA_API_TOKEN_<EMPRESA>` (ANTIGUO, LIDERA, ALIANZA, PROSPERAR). Sin ellas la hoja funciona, pero el envío queda deshabilitado. La vista local siempre simula el envío.
+
 ## 0.5.1 - 2026-12-18
 
 - El modulo Usuarios crea cuentas con nombre, correo y contrasena (obligatorios; contrasena de 12 a 256 caracteres, escrita dos veces). La persona entra en /login con correo y contrasena y, si tiene cuenta en Avanzar Services con ese correo, tambien desde el portal.
