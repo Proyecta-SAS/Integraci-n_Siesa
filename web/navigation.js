@@ -27,7 +27,6 @@
   const homeLink = document.querySelector("#homeLink");
   const routes = {
     "/inicio": { id: "inicio", title: "Inicio", description: "Tus módulos de Siesa y Alegra, con lo que tienen pendiente." },
-    "/alegra": { id: "alegra", title: "Activadores Alegra", description: "Activa Antiguo, Lidera, Alianza y Prosperar con confirmación y espera por cuenta." },
     "/configuracion": { id: "configuracion", title: "Configuración", description: "Apariencia y módulos de tu portal contable." },
     "/usuarios": { id: "usuarios", title: "Usuarios", description: "Personas con acceso a Siesa y Alegra. Solo los administradores las gestionan." },
     "/resumen": { id: "resumen", title: "Resumen operativo", description: "Estado de la conexión, pagos pendientes y pasos del proceso." },
@@ -131,6 +130,8 @@
   function renderPage(focusHeading = false) {
     // Resultados y Datos de integración quedaron dentro de «Subir pagos».
     if (["/resultados", "/integracion"].includes(window.location.pathname)) window.history.replaceState({}, "", "/pagos" + window.location.search);
+    // El activador Make se retiró: los pagos de Alegra se suben desde cada empresa.
+    if (window.location.pathname === "/alegra") window.history.replaceState({}, "", "/inicio");
     const alegraMatch = window.location.pathname.match(/^\/alegra\/(antiguo|lidera|alianza|prosperar)\/(pagos|registrados|informe)$/);
     const route = alegraMatch
       ? { id: `alegra-${alegraMatch[2]}`, company: alegraMatch[1], title: alegraViews[alegraMatch[2]].title, description: alegraViews[alegraMatch[2]].description }
