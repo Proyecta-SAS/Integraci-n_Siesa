@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.3 - 2026-12-23
+
+- El token de Alegra se acepta aunque se pegue con comillas, espacios, saltos de línea, «Bearer» o «ALEGRA_API_TOKEN_X=».
+- Si falta la conexión, «Subir pagos» explica qué variable falta o por qué el token no sirve, sin mostrar su valor.
+
 ## 0.6.2 - 2026-12-23
 
 - Se retira el «Activador Make» de Alegra: sale del menú de cada empresa, se quita su página y /alegra lleva a Inicio. Los pagos de Alegra se suben desde «Subir pagos» de cada empresa.

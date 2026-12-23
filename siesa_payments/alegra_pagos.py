@@ -162,13 +162,28 @@ def fetch_sheet_csv(spreadsheet_id, gid):
 
 # ---------------------------------------------------------------- API de Alegra
 
+def is_jwt(token):
+    return token.count(".") == 2 and token.startswith("eyJ")
+
+
+def clean_secret(value, name=""):
+    """Quita lo que suele colarse al pegar el valor: espacios, saltos, comillas, «Bearer» o «NOMBRE=»."""
+    value = (value or "").strip()
+    if name and value.startswith(name + "="):
+        value = value[len(name) + 1:].strip()
+    value = value.strip("\"'“”‘’ ")
+    if value.lower().startswith("bearer "):
+        value = value[7:]
+    return "".join(value.split())
+
+
 class AlegraApi:
     """Cliente de la API v1. Acepta el token de Alegra de tipo JWT (Bearer, ya incluye la cuenta)
     o el token corto de la API, que va con el correo del usuario (Basic)."""
 
     def __init__(self, email, token, *, base_url=API_URL, opener=urlopen):
         self.base_url, self.opener = base_url, opener
-        if token.count(".") == 2 and token.startswith("eyJ"):
+        if is_jwt(token):
             self.authorization = "Bearer " + token
         else:
             self.authorization = "Basic " + base64.b64encode(f"{email}:{token}".encode()).decode()
@@ -273,10 +288,15 @@ class AlegraPagos:
             raise PagosError("Empresa Alegra no válida", 404)
         return self.companies[key]
 
-    def _env_api(self, key):
+    def _credentials(self, key):
         env = self.companies[key]["env"]
-        email, token = os.getenv(f"ALEGRA_API_EMAIL_{env}", "").strip(), os.getenv(f"ALEGRA_API_TOKEN_{env}", "").strip()
-        if token and (email or (token.count(".") == 2 and token.startswith("eyJ"))):
+        email = clean_secret(os.getenv(f"ALEGRA_API_EMAIL_{env}", ""), f"ALEGRA_API_EMAIL_{env}")
+        token = clean_secret(os.getenv(f"ALEGRA_API_TOKEN_{env}", ""), f"ALEGRA_API_TOKEN_{env}")
+        return env, email, token
+
+    def _env_api(self, key):
+        _, email, token = self._credentials(key)
+        if token and (email or is_jwt(token)):
             return AlegraApi(email, token)
         if self.simulate:
             return self._simulated.setdefault(key, SimulatedAlegra())
@@ -285,7 +305,15 @@ class AlegraPagos:
     def connection(self, key):
         self.company(key)
         api = self.api_factory(key)
-        return {"configured": api is not None, "simulated": bool(getattr(api, "simulated", False))}
+        result = {"configured": api is not None, "simulated": bool(getattr(api, "simulated", False)), "reason": ""}
+        if api is None:
+            env, email, token = self._credentials(key)
+            if not token:
+                result["reason"] = f"El servidor no tiene la variable ALEGRA_API_TOKEN_{env} (o está vacía)."
+            elif not email:
+                result["reason"] = (f"ALEGRA_API_TOKEN_{env} no parece el token completo de Alegra (debe empezar por «eyJ» "
+                                    f"y tener dos puntos); si es el token corto, agrega también ALEGRA_API_EMAIL_{env}.")
+        return result
 
     def check_connection(self, key):
         self.company(key)

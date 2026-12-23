@@ -89,3 +89,4 @@
 .app-ui .siesa-accion small{grid-column:2;font-size:.72rem;font-weight:400;color:var(--txt-3)}
 .app-ui .siesa-accion--enviar{margin-left:auto}.app-ui .siesa-accion--enviar small{color:inherit;opacity:.85}
 .app-ui #filas .operator-panel{margin-bottom:16px}.app-ui #filas .integration-context,.app-ui #filas .technical-panel{margin-top:16px}
+.app-ui .pagos-motivo{margin:0 0 12px;padding:10px 14px;border-radius:8px;background:#fff7e6;color:#8a5a00;border:1px solid #f3d9a4;font-size:.85rem}

@@ -250,6 +250,27 @@ class PagosTests(TestCase):
 
 
 class ApiTests(TestCase):
+    def test_pasted_token_is_cleaned_and_missing_reason_is_explained(self):
+        import os
+        from siesa_payments.alegra_pagos import clean_secret
+        jwt = 'eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiIxIn0.firma'
+        for raw in (f' {jwt}\n', f'"{jwt}"', f'Bearer {jwt}', f'ALEGRA_API_TOKEN_LIDERA={jwt}', f"'{jwt} '"):
+            self.assertEqual(clean_secret(raw, 'ALEGRA_API_TOKEN_LIDERA'), jwt)
+        with tempfile.TemporaryDirectory() as folder:
+            db = Database('sqlite:///' + str(Path(folder) / 'db.sqlite'))
+            db.initialize()
+            pagos = AlegraPagos(db)
+            base = {k: v for k, v in os.environ.items() if not k.startswith('ALEGRA_API_')}
+            with patch.dict(os.environ, {**base, 'ALEGRA_API_TOKEN_LIDERA': f'"{jwt}"'}, clear=True):
+                self.assertTrue(pagos.connection('lidera')['configured'])
+            with patch.dict(os.environ, {**base, 'ALEGRA_API_TOKEN_LIDERA': 'abc123corto'}, clear=True):
+                info = pagos.connection('lidera')
+                self.assertFalse(info['configured'])
+                self.assertIn('ALEGRA_API_EMAIL_LIDERA', info['reason'])
+                self.assertNotIn('abc123corto', info['reason'])
+            with patch.dict(os.environ, base, clear=True):
+                self.assertIn('no tiene la variable', pagos.connection('lidera')['reason'])
+
     def test_jwt_tokens_use_bearer_and_short_tokens_use_the_email(self):
         jwt = 'eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiIxIn0.firma'
         self.assertEqual(AlegraApi('', jwt).authorization, 'Bearer ' + jwt)
