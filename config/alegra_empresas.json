@@ -1,0 +1,9 @@
+{
+  "descripcion": "Empresas del módulo de pagos Alegra. La hoja «ID» de cada Google Sheet es la fuente inicial de los catálogos; las credenciales de la API van en las variables ALEGRA_API_EMAIL_<CLAVE> y ALEGRA_API_TOKEN_<CLAVE>.",
+  "empresas": {
+    "antiguo": {"label": "Alegra Antiguo", "env": "ANTIGUO", "spreadsheet_id": "1SLPPwoEz06CVbSd6OuC6nAv-wbTygRA6dnfO6t8_mmI", "id_gid": "562495878"},
+    "lidera": {"label": "Alegra Lidera", "env": "LIDERA", "spreadsheet_id": "1CweubQxyCEtrceCDLUo76ipaQIWtjXdF8GhwKHJfslU", "id_gid": "689875296"},
+    "alianza": {"label": "Alegra Alianza", "env": "ALIANZA", "spreadsheet_id": "1TuXSZESNm1xJGJvXLMKTq2bAY1ZvmCl6n8Aez1FRVp8", "id_gid": "529983792"},
+    "prosperar": {"label": "Alegra Prosperar", "env": "PROSPERAR", "spreadsheet_id": "1Ynii4YRKLFJ5ZCEVbtKNBa16v8aNJMypHb5crDRkeeU", "id_gid": "1464144851"}
+  }
+}

@@ -18,6 +18,7 @@ from siesa_payments.application import Application
 from siesa_payments.auth import password_hash, SESSION_SECONDS
 from siesa_payments.database import Database
 from siesa_payments.alegra import AlegraActivators, ACCOUNTS
+from siesa_payments.alegra_pagos import AlegraPagos, SimulatedAlegra
 
 DEMO_EMAIL = 'operador@demo.local'
 DEMO_PASSWORD = 'Vista-local-Siesa-Alegra-2026'
@@ -46,7 +47,7 @@ class PreviewHandler(server.AppHandler):
             result = self._app().auth.login(DEMO_EMAIL, DEMO_PASSWORD)
             self.send_response(HTTPStatus.SEE_OTHER)
             self.send_header('Set-Cookie', self._session_cookie(result['token'], SESSION_SECONDS))
-            self.send_header('Location', '/alegra')
+            self.send_header('Location', '/inicio')
             self.send_header('Content-Length', '0')
             self.end_headers()
             return
@@ -78,6 +79,9 @@ def main():
     os.environ['SIESA_BOOTSTRAP_ADMIN_PASSWORD_HASH'] = password_hash(DEMO_PASSWORD)
     app = Application(ROOT, database=Database('sqlite:///' + str(state / 'portal.sqlite3')), sources=[], background=False)
     app.alegra = AlegraActivators(app.db, sender=lambda *_: None, endpoints={key: 'https://demo.invalid/' + key for key in ACCOUNTS}, preview=True)
+    # La vista local nunca usa credenciales reales de Alegra: cada empresa responde simulada.
+    simulated = {}
+    app.pagos = AlegraPagos(app.db, api_factory=lambda key: simulated.setdefault(key, SimulatedAlegra()))
     server.APPLICATION = app
     server.inspect_rows = rows
     server.preflight = preflight

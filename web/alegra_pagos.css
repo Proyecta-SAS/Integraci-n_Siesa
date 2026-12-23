@@ -1,0 +1,83 @@
+/* Módulo de pagos Alegra: hoja, pagos registrados, informe e inicio. */
+.app-ui .subitem-lateral--secundario{opacity:.75;font-size:.82em}
+.app-ui .alegra-grupo .grupo-lateral__menu[hidden]{display:none}
+@media(min-width:901px){.app-ui.lateral-colapsado .alegra-grupo .grupo-lateral__menu{display:none}}
+
+/* Inicio */
+.app-ui .inicio-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+.app-ui .inicio-tarjeta{display:flex;flex-direction:column;gap:10px;padding:20px;border:1px solid var(--borde);border-radius:14px;background:var(--surface);box-shadow:var(--s1);border-top:4px solid #d2232a}
+.app-ui .inicio-tarjeta--lidera{border-top-color:#0078d4}.app-ui .inicio-tarjeta--alianza{border-top-color:#7c3aed}.app-ui .inicio-tarjeta--prosperar{border-top-color:#0d9488}.app-ui .inicio-tarjeta--siesa{border-top-color:var(--azul-dk)}
+.app-ui .inicio-tarjeta h3{font-size:1.1rem}.app-ui .inicio-tarjeta p{font-size:.85rem;color:var(--txt-2)}
+.app-ui .inicio-tarjeta__datos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0}
+.app-ui .inicio-tarjeta__datos dt{font-size:.72rem;color:var(--txt-3)}.app-ui .inicio-tarjeta__datos dd{margin:2px 0 0;font-size:1.35rem;font-weight:700}
+.app-ui .inicio-tarjeta__links{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
+
+/* Barra de la hoja */
+.app-ui .pagos-barra{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;margin-bottom:14px}
+.app-ui .pagos-resumen{display:flex;flex-wrap:wrap;gap:22px;margin:0}
+.app-ui .pagos-resumen dt{font-size:.72rem;color:var(--txt-3)}.app-ui .pagos-resumen dd{margin:3px 0 0;font-size:1.05rem;font-weight:700}
+.app-ui .pagos-acciones{display:flex;flex-wrap:wrap;gap:8px}
+.app-ui .pagos-acciones [hidden]{display:none}
+.app-ui .pagos-progreso{display:flex;align-items:center;gap:14px;margin-bottom:14px;font-size:.85rem}.app-ui .pagos-progreso progress{flex:1;height:10px;accent-color:var(--azul)}
+.app-ui .pagos-ayuda{margin-top:12px}
+.app-ui #pagosMensaje[hidden]{display:none}
+
+/* Hoja tipo Sheets */
+.app-ui .hoja-wrap{overflow:auto;max-height:calc(100vh - 330px);min-height:240px;border:1px solid var(--borde);border-radius:var(--r-lg);background:var(--surface);box-shadow:var(--s1)}
+.app-ui .hoja{border-collapse:separate;border-spacing:0;font-size:.8rem;width:max-content;min-width:100%}
+.app-ui .hoja th{position:sticky;top:0;z-index:2;background:var(--surface-2);color:var(--txt-2);font-weight:600;text-align:left;padding:7px 8px;border-bottom:1px solid var(--borde-md);border-right:1px solid var(--borde);white-space:nowrap}
+.app-ui .hoja .hoja__grupos th{top:0;text-transform:uppercase;letter-spacing:.04em;font-size:.68rem}
+.app-ui .hoja thead tr:nth-child(2) th{top:29px}
+.app-ui .hoja th.hoja__nuevo{background:color-mix(in srgb,var(--warn-bg) 70%,var(--surface-2))}
+.app-ui .hoja td{padding:0;border-bottom:1px solid var(--borde);border-right:1px solid var(--borde);vertical-align:top;background:var(--surface)}
+.app-ui .hoja .hoja__num{position:sticky;left:0;z-index:1;min-width:38px;text-align:center;color:var(--txt-3);background:var(--surface-2);padding:7px 4px}
+.app-ui .hoja thead .hoja__num{z-index:3}
+.app-ui .hoja__input{width:100%;min-height:32px;padding:6px 8px;border:0;border-radius:0;background:transparent;color:var(--txt-1);font:inherit}
+.app-ui .hoja__input:focus{outline:2px solid var(--azul);outline-offset:-2px;background:var(--azul-lt)}
+.app-ui .hoja__input--num{text-align:right;font-variant-numeric:tabular-nums}
+.app-ui .hoja__input:disabled{color:var(--txt-3)}
+.app-ui .hoja td.hoja__nuevo--apagado{background:var(--surface-2)}.app-ui .hoja td.hoja__nuevo--apagado .hoja__input{color:var(--txt-3)}
+.app-ui .hoja .hoja__estado{min-width:230px;max-width:320px;padding:6px 8px;white-space:normal}
+.app-ui .hoja__estado-caja{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.app-ui .hoja td.hoja__estado small{color:var(--txt-2);font-size:.72rem;line-height:1.35}
+.app-ui .hoja .hoja__acciones{min-width:44px;text-align:center;padding:3px}
+.app-ui .hoja__borrar{width:auto;min-width:28px;height:28px;padding:0 6px;font-size:1rem;color:var(--txt-3)}
+.app-ui .hoja__borrar--confirmar{font-size:.72rem;color:var(--danger);background:var(--dan-bg)}
+.app-ui .hoja__fila--lista td:first-child{box-shadow:inset 3px 0 0 var(--ok)}
+.app-ui .hoja__fila--error td:first-child{box-shadow:inset 3px 0 0 var(--danger)}
+.app-ui .hoja__fila--revisar td:first-child{box-shadow:inset 3px 0 0 var(--warn)}
+.app-ui .hoja__fila--revisar td,.app-ui .hoja__fila--enviando td{background:var(--surface-2)}
+
+/* Diálogos */
+.app-ui .alegra-dialog .campo{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
+.app-ui .alegra-dialog--ancho{width:min(720px,calc(100% - 32px))}
+.app-ui .registro-detalle{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;font-size:.85rem}.app-ui .registro-detalle dt{color:var(--txt-3)}.app-ui .registro-detalle dd{margin:0}
+.app-ui .registro-subtitulo{font-size:.95rem;margin:18px 0 8px}
+.app-ui .registro-eventos{font-size:.8rem;color:var(--txt-2);padding-left:18px;display:grid;gap:4px}
+.app-ui .registro-tecnico{margin-top:14px;font-size:.8rem}.app-ui .registro-tecnico pre{max-height:260px;overflow:auto;padding:10px;background:var(--surface-2);border-radius:8px;font-size:.72rem}
+.app-ui .users-companies{display:flex;flex-wrap:wrap;gap:6px 14px;border:1px solid var(--borde);border-radius:10px;padding:8px 12px;font-size:.82rem}
+.app-ui .users-companies legend{font-size:.75rem;color:var(--txt-3);padding:0 4px}
+.app-ui .users-companies label{display:inline-flex;align-items:center;gap:6px}
+.app-ui .tabla.registrados-tabla{min-width:1250px}.app-ui .registrados-tabla td{white-space:nowrap}
+
+/* Informe */
+.app-ui .informe-filtros{margin-bottom:16px}.app-ui .informe-filtros .filtros{align-items:flex-end}
+.app-ui .informe-tarjetas{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-bottom:16px}
+.app-ui .informe-tarjeta{display:flex;flex-direction:column;gap:8px;padding:20px;border:1px solid var(--borde);border-radius:14px;background:var(--surface);box-shadow:var(--s1)}
+.app-ui .informe-tarjeta span{font-size:.82rem;font-weight:600;color:var(--txt-2)}.app-ui .informe-tarjeta strong{font-size:1.8rem;line-height:1.1}.app-ui .informe-tarjeta small{font-size:.75rem;color:var(--txt-3)}
+.app-ui .informe-tarjeta--total{background:linear-gradient(135deg,#0f4c5c,#0d9488);color:#fff;border:0}.app-ui .informe-tarjeta--total span,.app-ui .informe-tarjeta--total small{color:rgba(255,255,255,.85)}
+.app-ui .informe-grafica{margin-bottom:16px}
+.app-ui .informe-grafica header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px}.app-ui .informe-grafica h3{font-size:1.05rem}
+.app-ui .informe-toggle{display:inline-flex;padding:3px;border:1px solid var(--borde);border-radius:10px;background:var(--surface-2)}
+.app-ui .informe-toggle button{border:0;background:transparent;padding:6px 12px;border-radius:8px;font:inherit;font-size:.8rem;color:var(--txt-2);cursor:pointer}
+.app-ui .informe-toggle button[aria-pressed=true]{background:var(--surface);color:#0d9488;font-weight:700;box-shadow:var(--s1)}
+.app-ui .informe-leyenda{display:flex;gap:16px;font-size:.75rem;color:var(--txt-2);margin-bottom:8px}
+.app-ui .informe-leyenda span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.app-ui .informe-leyenda__in::before{background:#0d9488}.app-ui .informe-leyenda__out::before{background:#e11d48}
+.app-ui .informe-barras{display:flex;align-items:stretch;gap:8px;height:260px;padding-top:8px;overflow-x:auto}
+.app-ui .informe-barra{flex:1 0 44px;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:44px}
+.app-ui .informe-barra__valor{font-size:.7rem;font-weight:700;color:var(--txt-2);white-space:nowrap}
+.app-ui .informe-barra__pila{flex:1;width:70%;max-width:52px;display:flex;flex-direction:column-reverse;justify-content:flex-start;border-bottom:1px solid var(--borde-md)}
+.app-ui .informe-barra__pila span{display:block;width:100%;min-height:0;border-radius:4px 4px 0 0}.app-ui .informe-barra__in{background:#0d9488}.app-ui .informe-barra__out{background:#e11d48}
+.app-ui .informe-barra__mes{font-size:.75rem;font-weight:600}.app-ui .informe-barra small{font-size:.65rem;color:var(--txt-3)}
+.app-ui .tabla.informe-tabla th[scope=row]{font-weight:600;text-align:left}

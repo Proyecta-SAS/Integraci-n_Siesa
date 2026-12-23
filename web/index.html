@@ -6,6 +6,7 @@
     <title>Avanzar | Siesa y Alegra</title>
     <link rel="stylesheet" href="/styles.css?v=20261112-login">
     <link rel="stylesheet" href="/portal.css?v=20261222-salir">
+    <link rel="stylesheet" href="/alegra_pagos.css?v=20261223-pagos">
     <script src="/embed.js?v=20261201-portal"></script>
   </head>
   <body class="app-ui siesa-ui">
@@ -20,9 +21,13 @@
         </button>
       </div>
       <nav class="lateral__nav" aria-label="Navegación principal">
-        <span class="lateral__seccion">Siesa</span>
-        <a class="item-lateral item-lateral--activo" id="backButton" href="/resumen" data-page="resumen" aria-current="page" title="Resumen operativo">
+        <a class="item-lateral" id="homeLink" href="/inicio" data-page="inicio" title="Inicio">
           <span class="item-lateral__ico"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 9 9-7 9 7v11H3Z M9 20v-8h6v8"/></svg></span>
+          <span class="item-lateral__txt">Inicio</span>
+        </a>
+        <span class="lateral__seccion" id="siesaSection">Siesa</span>
+        <a class="item-lateral" id="backButton" href="/resumen" data-page="resumen" title="Resumen operativo">
+          <span class="item-lateral__ico"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h6V4H4Z M14 20h6v-9h-6Z M4 20h6v-3H4Z M14 7h6V4h-6Z"/></svg></span>
           <span class="item-lateral__txt">Resumen</span>
         </a>
         <div class="grupo-lateral grupo-lateral--abierto" id="alianzaMenuGroup">
@@ -62,13 +67,19 @@
             </div>
           </div>
         </div>
-<span class="lateral__seccion">Alegra</span>
-<a class="item-lateral" href="/alegra" data-page="alegra" id="alegraMenuLink" title="Activadores Alegra"><span class="item-lateral__ico"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h4"/></svg></span><span class="item-lateral__txt">Activadores Alegra</span></a>
-<div class="alegra-menu-cuentas"><a class="subitem-lateral" href="/alegra#cuenta-antiguo" data-page="alegra" data-account="antiguo" title="Alegra Antiguo"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 9 9-6 9 6M4 10h16M5 19h14M3 21h18M7 10v9m5-9v9m5-9v9"/></svg><span>Alegra Antiguo</span></a>
-<a class="subitem-lateral" href="/alegra#cuenta-lidera" data-page="alegra" data-account="lidera" title="Alegra Lidera"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V9h5v11M14 20V4h5v16M3 20h18"/></svg><span>Alegra Lidera</span></a>
-<a class="subitem-lateral" href="/alegra#cuenta-alianza" data-page="alegra" data-account="alianza" title="Alegra Alianza"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="m10 14 4-4m-6 6-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0m2 10a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-1 1"/></svg><span>Alegra Alianza</span></a>
-<a class="subitem-lateral" href="/alegra#cuenta-prosperar" data-page="alegra" data-account="prosperar" title="Alegra Prosperar"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 16l5-5 4 3 7-9m-6 0h6v6"/></svg><span>Alegra Prosperar</span></a>
-</div>
+<span class="lateral__seccion" id="alegraSection">Alegra</span>
+<div class="grupo-lateral alegra-grupo" data-alegra-group="antiguo">
+<button class="item-lateral alegra-grupo__boton" type="button" aria-expanded="false" aria-controls="alegraMenu-antiguo" data-company="antiguo" title="Alegra Antiguo"><span class="item-lateral__ico"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 9 9-6 9 6M4 10h16M5 19h14M3 21h18M7 10v9m5-9v9m5-9v9"/></svg></span><span class="item-lateral__txt">Alegra Antiguo</span><span class="grupo-lateral__chevron"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></button>
+<div class="grupo-lateral__menu" id="alegraMenu-antiguo" hidden><div class="grupo-lateral__lista"><a class="subitem-lateral" href="/alegra/antiguo/pagos" data-page="alegra-pagos" data-company="antiguo"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18 M9 3v18 M9 15h12"/></svg><span>Subir pagos</span></a><a class="subitem-lateral" href="/alegra/antiguo/registrados" data-page="alegra-registrados" data-company="antiguo"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6 M3 3v6h6 M12 7v5l3 2"/></svg><span>Pagos registrados</span></a><a class="subitem-lateral" href="/alegra/antiguo/informe" data-page="alegra-informe" data-company="antiguo"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10 M10 20V4 M16 20v-7 M22 20H2"/></svg><span>Informe</span></a><a class="subitem-lateral subitem-lateral--secundario" href="/alegra#cuenta-antiguo" data-page="alegra" data-account="antiguo" title="Activador Make mientras se migra"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="m13 2-9 12h7l-1 8 9-12h-7Z"/></svg><span>Activador Make</span></a></div></div></div>
+<div class="grupo-lateral alegra-grupo" data-alegra-group="lidera">
+<button class="item-lateral alegra-grupo__boton" type="button" aria-expanded="false" aria-controls="alegraMenu-lidera" data-company="lidera" title="Alegra Lidera"><span class="item-lateral__ico"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V9h5v11M14 20V4h5v16M3 20h18"/></svg></span><span class="item-lateral__txt">Alegra Lidera</span><span class="grupo-lateral__chevron"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></button>
+<div class="grupo-lateral__menu" id="alegraMenu-lidera" hidden><div class="grupo-lateral__lista"><a class="subitem-lateral" href="/alegra/lidera/pagos" data-page="alegra-pagos" data-company="lidera"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18 M9 3v18 M9 15h12"/></svg><span>Subir pagos</span></a><a class="subitem-lateral" href="/alegra/lidera/registrados" data-page="alegra-registrados" data-company="lidera"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6 M3 3v6h6 M12 7v5l3 2"/></svg><span>Pagos registrados</span></a><a class="subitem-lateral" href="/alegra/lidera/informe" data-page="alegra-informe" data-company="lidera"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10 M10 20V4 M16 20v-7 M22 20H2"/></svg><span>Informe</span></a><a class="subitem-lateral subitem-lateral--secundario" href="/alegra#cuenta-lidera" data-page="alegra" data-account="lidera" title="Activador Make mientras se migra"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="m13 2-9 12h7l-1 8 9-12h-7Z"/></svg><span>Activador Make</span></a></div></div></div>
+<div class="grupo-lateral alegra-grupo" data-alegra-group="alianza">
+<button class="item-lateral alegra-grupo__boton" type="button" aria-expanded="false" aria-controls="alegraMenu-alianza" data-company="alianza" title="Alegra Alianza"><span class="item-lateral__ico"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="m10 14 4-4m-6 6-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0m2 10a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-1 1"/></svg></span><span class="item-lateral__txt">Alegra Alianza</span><span class="grupo-lateral__chevron"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></button>
+<div class="grupo-lateral__menu" id="alegraMenu-alianza" hidden><div class="grupo-lateral__lista"><a class="subitem-lateral" href="/alegra/alianza/pagos" data-page="alegra-pagos" data-company="alianza"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18 M9 3v18 M9 15h12"/></svg><span>Subir pagos</span></a><a class="subitem-lateral" href="/alegra/alianza/registrados" data-page="alegra-registrados" data-company="alianza"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6 M3 3v6h6 M12 7v5l3 2"/></svg><span>Pagos registrados</span></a><a class="subitem-lateral" href="/alegra/alianza/informe" data-page="alegra-informe" data-company="alianza"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10 M10 20V4 M16 20v-7 M22 20H2"/></svg><span>Informe</span></a><a class="subitem-lateral subitem-lateral--secundario" href="/alegra#cuenta-alianza" data-page="alegra" data-account="alianza" title="Activador Make mientras se migra"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="m13 2-9 12h7l-1 8 9-12h-7Z"/></svg><span>Activador Make</span></a></div></div></div>
+<div class="grupo-lateral alegra-grupo" data-alegra-group="prosperar">
+<button class="item-lateral alegra-grupo__boton" type="button" aria-expanded="false" aria-controls="alegraMenu-prosperar" data-company="prosperar" title="Alegra Prosperar"><span class="item-lateral__ico"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 16l5-5 4 3 7-9m-6 0h6v6"/></svg></span><span class="item-lateral__txt">Alegra Prosperar</span><span class="grupo-lateral__chevron"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></button>
+<div class="grupo-lateral__menu" id="alegraMenu-prosperar" hidden><div class="grupo-lateral__lista"><a class="subitem-lateral" href="/alegra/prosperar/pagos" data-page="alegra-pagos" data-company="prosperar"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18 M9 3v18 M9 15h12"/></svg><span>Subir pagos</span></a><a class="subitem-lateral" href="/alegra/prosperar/registrados" data-page="alegra-registrados" data-company="prosperar"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6 M3 3v6h6 M12 7v5l3 2"/></svg><span>Pagos registrados</span></a><a class="subitem-lateral" href="/alegra/prosperar/informe" data-page="alegra-informe" data-company="prosperar"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10 M10 20V4 M16 20v-7 M22 20H2"/></svg><span>Informe</span></a><a class="subitem-lateral subitem-lateral--secundario" href="/alegra#cuenta-prosperar" data-page="alegra" data-account="prosperar" title="Activador Make mientras se migra"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="m13 2-9 12h7l-1 8 9-12h-7Z"/></svg><span>Activador Make</span></a></div></div></div>
       </nav>
       <div class="lateral__pie"><a class="item-lateral" id="portalSettingsLink" href="/configuracion" data-page="configuracion" title="Configuración"><span class="item-lateral__ico"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg></span><span class="item-lateral__txt">Configuración</span></a>
         <a class="item-lateral" id="usersMenuLink" href="/usuarios" data-page="usuarios" title="Usuarios" hidden><span class="item-lateral__ico"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0 M19 8v6 M16 11h6"/></svg></span><span class="item-lateral__txt">Usuarios</span></a>
@@ -243,6 +254,80 @@
 <section class="workspace-page" id="alegra" aria-labelledby="pageTitle" hidden>
   <p class="alegra-feedback" id="alegraFeedback" role="status">Consultando activadores…</p>
   <div class="alegra-cards"><article class="alegra-card" id="cuenta-antiguo" tabindex="-1"><div class="alegra-card-head"><span class="alegra-icon alegra-icon--antiguo"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 9 9-6 9 6M4 10h16M5 19h14M3 21h18M7 10v9m5-9v9m5-9v9"/></svg></span><div><h3>Alegra Antiguo</h3><p>Sistema contable Alegra</p></div></div><p class="alegra-card-description">Envía la orden de activación a esta cuenta contable.</p><p class="alegra-card-note">Confirmación requerida · Espera de 15 minutos</p><button class="boton boton--primario alegra-activate" data-alegra="alegra_antiguo" type="button" disabled>Consultando…</button></article><article class="alegra-card" id="cuenta-lidera" tabindex="-1"><div class="alegra-card-head"><span class="alegra-icon alegra-icon--lidera"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V9h5v11M14 20V4h5v16M3 20h18"/></svg></span><div><h3>Alegra Lidera</h3><p>Sistema contable Alegra</p></div></div><p class="alegra-card-description">Envía la orden de activación a esta cuenta contable.</p><p class="alegra-card-note">Confirmación requerida · Espera de 15 minutos</p><button class="boton boton--primario alegra-activate" data-alegra="alegra_lidera" type="button" disabled>Consultando…</button></article><article class="alegra-card" id="cuenta-alianza" tabindex="-1"><div class="alegra-card-head"><span class="alegra-icon alegra-icon--alianza"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="m10 14 4-4m-6 6-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0m2 10a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-1 1"/></svg></span><div><h3>Alegra Alianza</h3><p>Sistema contable Alegra</p></div></div><p class="alegra-card-description">Envía la orden de activación a esta cuenta contable.</p><p class="alegra-card-note">Confirmación requerida · Espera de 15 minutos</p><button class="boton boton--primario alegra-activate" data-alegra="alegra_alianza" type="button" disabled>Consultando…</button></article><article class="alegra-card" id="cuenta-prosperar" tabindex="-1"><div class="alegra-card-head"><span class="alegra-icon alegra-icon--prosperar"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 16l5-5 4 3 7-9m-6 0h6v6"/></svg></span><div><h3>Alegra Prosperar</h3><p>Sistema contable Alegra</p></div></div><p class="alegra-card-description">Envía la orden de activación a esta cuenta contable.</p><p class="alegra-card-note">Confirmación requerida · Espera de 15 minutos</p><button class="boton boton--primario alegra-activate" data-alegra="alegra_prosperar" type="button" disabled>Consultando…</button></article></div><p class="campo__nota alegra-note">Estas activaciones pertenecen a Alegra. No crean recibos ni modifican los lotes de Siesa.</p></section>
+<section class="workspace-page" id="inicio" aria-labelledby="pageTitle" hidden>
+  <div class="inicio-grid" id="inicioGrid"><p class="history-message">Consultando tus módulos…</p></div>
+</section>
+<section class="workspace-page" id="alegra-pagos" aria-labelledby="pageTitle" hidden>
+  <section class="panel pagos-barra">
+    <dl class="pagos-resumen">
+      <div><dt>Filas</dt><dd id="pagosFilas">0</dd></div>
+      <div><dt>Listas para enviar</dt><dd id="pagosListas">0</dd></div>
+      <div><dt>Ingresos listos</dt><dd id="pagosIngresos">$ 0</dd></div>
+      <div><dt>Egresos listos</dt><dd id="pagosEgresos">$ 0</dd></div>
+      <div><dt>Conexión Alegra</dt><dd><span class="pildora" id="pagosConexion">Consultando…</span></dd></div>
+    </dl>
+    <div class="pagos-acciones">
+      <button class="boton boton--plano" type="button" id="pagosAgregarFila">+ Agregar fila</button>
+      <button class="boton boton--plano" type="button" id="pagosCuentaBoton" data-send-only>Agregar cuenta contable</button>
+      <button class="boton boton--plano" type="button" id="pagosAlegraBoton" data-send-only data-real-only>Actualizar catálogos desde Alegra</button>
+      <button class="boton boton--plano" type="button" id="pagosImportarBoton" data-send-only>Actualizar catálogos desde la hoja</button>
+      <button class="boton boton--primario" type="button" id="pagosEnviarBoton" data-send-only>Enviar a Alegra →</button>
+    </div>
+  </section>
+  <p class="alegra-feedback" id="pagosMensaje" role="status">Cargando la hoja…</p>
+  <div class="pagos-progreso panel" id="pagosProgreso" hidden><span id="pagosProgresoTexto">Enviando…</span><progress id="pagosProgresoBarra" max="1" value="0"></progress></div>
+  <div class="hoja-wrap" id="pagosHojaWrap"><table class="hoja" id="pagosHoja"><thead></thead><tbody></tbody></table></div>
+  <p class="campo__nota pagos-ayuda">Escribe o pega filas desde Excel (Ctrl+V sobre una celda). Cada cambio se guarda solo. Para un contacto nuevo escribe <strong>CREAR</strong> en «Cliente» y llena el bloque de contacto. Lo que Alegra confirma sale de esta hoja y queda en «Pagos registrados».</p>
+  <div id="pagosDatalists" hidden></div>
+</section>
+<section class="workspace-page" id="alegra-registrados" aria-labelledby="pageTitle" hidden>
+  <section class="panel history-controls">
+    <form class="filtros" id="registradosFiltros">
+      <label class="campo history-search"><span>Buscar</span><input name="buscar" type="search" maxlength="200" placeholder="Contacto, concepto, nota, número Alegra o usuario"></label>
+      <label class="campo"><span>Tipo</span><select name="tipo"><option value="">Ingresos y egresos</option><option value="in">Solo ingresos</option><option value="out">Solo egresos</option></select></label>
+      <label class="campo"><span>Desde</span><input name="desde" type="date"></label>
+      <label class="campo"><span>Hasta</span><input name="hasta" type="date"></label>
+      <button class="boton boton--plano" type="submit">Filtrar</button>
+    </form>
+  </section>
+  <p class="history-message" id="registradosMensaje" role="status">Sin consulta.</p>
+  <div class="tabla-wrap">
+    <table class="tabla registrados-tabla">
+      <thead><tr><th>Fecha del pago</th><th>Tipo</th><th>Contacto</th><th>Concepto</th><th>Cuenta bancaria</th><th>Método</th><th class="tabla__num">Valor</th><th>N.º Alegra</th><th>Digitado por</th><th>Enviado por</th><th>Enviado el</th><th></th></tr></thead>
+      <tbody id="registradosBody"><tr><td colspan="12" class="tabla__vacio">Sin consulta.</td></tr></tbody>
+    </table>
+  </div>
+  <nav class="paginacion" aria-label="Páginas de pagos registrados"><button class="paginacion__btn" id="registradosAnterior" type="button" disabled>Anterior</button><span class="paginacion__info" id="registradosPagina">Página 1</span><button class="paginacion__btn" id="registradosSiguiente" type="button" disabled>Siguiente</button></nav>
+</section>
+<section class="workspace-page" id="alegra-informe" aria-labelledby="pageTitle" hidden>
+  <section class="panel informe-filtros">
+    <form class="filtros" id="informeFiltros">
+      <label class="campo"><span>Año</span><select name="anio" id="informeAnio"><option value="">Seleccionar año</option></select></label>
+      <label class="campo"><span>Mes</span><select name="mes"><option value="">Seleccionar mes</option><option value="1">Enero</option><option value="2">Febrero</option><option value="3">Marzo</option><option value="4">Abril</option><option value="5">Mayo</option><option value="6">Junio</option><option value="7">Julio</option><option value="8">Agosto</option><option value="9">Septiembre</option><option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option></select></label>
+      <label class="campo"><span>Desde</span><input name="desde" type="date"></label>
+      <label class="campo"><span>Hasta</span><input name="hasta" type="date"></label>
+      <button class="boton boton--primario" type="submit">Aplicar</button>
+      <button class="boton boton--plano" type="button" id="informeUltimos">Últimos 12 meses</button>
+    </form>
+  </section>
+  <section class="informe-tarjetas">
+    <article class="informe-tarjeta informe-tarjeta--total"><span>Total registrado</span><strong id="informeTotal">$ 0</strong><small id="informeTotalDetalle">Ingresos y egresos · COP</small></article>
+    <article class="informe-tarjeta"><span>Recibos registrados</span><strong id="informeCantidad">0</strong><small id="informeCantidadDetalle">0 ingresos · 0 egresos</small></article>
+    <article class="informe-tarjeta"><span>Promedio por recibo</span><strong id="informePromedio">$ 0</strong><small>Por recibo registrado</small></article>
+  </section>
+  <section class="panel informe-grafica">
+    <header><div><span class="section-label">Alegra · fecha del pago</span><h3>Recibos registrados por mes</h3></div>
+      <div class="informe-toggle" role="group" aria-label="Medida"><button type="button" data-medida="valor" aria-pressed="true">Valor (COP)</button><button type="button" data-medida="cantidad" aria-pressed="false">Cantidad</button></div></header>
+    <div class="informe-leyenda"><span class="informe-leyenda__in">Ingresos</span><span class="informe-leyenda__out">Egresos</span></div>
+    <div class="informe-barras" id="informeBarras"></div>
+  </section>
+  <div class="tabla-wrap">
+    <table class="tabla informe-tabla">
+      <thead><tr><th>Mes</th><th class="tabla__num">Ingresos</th><th class="tabla__num">N.º ingresos</th><th class="tabla__num">Egresos</th><th class="tabla__num">N.º egresos</th><th class="tabla__num">Total</th><th class="tabla__num">N.º recibos</th></tr></thead>
+      <tbody id="informeBody"><tr><td colspan="7" class="tabla__vacio">Sin consulta.</td></tr></tbody>
+    </table>
+  </div>
+</section>
 <section class="workspace-page" id="usuarios" aria-labelledby="pageTitle" hidden>
   <section class="panel users-create">
     <h3>Crear usuario</h3>
@@ -252,7 +337,8 @@
       <label class="campo users-email"><span>Correo</span><input name="email" type="email" maxlength="254" autocomplete="off" placeholder="persona@avanzarsoluciones.com" required></label>
       <label class="campo users-password"><span>Contraseña</span><input name="password" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="Mínimo 12 caracteres" required></label>
       <label class="campo users-password"><span>Confirmar contraseña</span><input name="confirm" type="password" minlength="12" maxlength="256" autocomplete="new-password" placeholder="Repite la contraseña" required></label>
-      <label class="campo"><span>Rol</span><select name="role"><option value="usuario">Usuario</option><option value="administrador">Administrador</option></select></label>
+      <label class="campo"><span>Rol</span><select name="role"><option value="contabilidad">Contabilidad</option><option value="digitador">Digitador</option><option value="administrador">Administrador</option></select></label>
+      <fieldset class="users-companies"><legend>Empresas</legend><label><input type="checkbox" name="companies" value="siesa_alianza" checked>Siesa Alianza</label><label><input type="checkbox" name="companies" value="antiguo" checked>Alegra Antiguo</label><label><input type="checkbox" name="companies" value="lidera" checked>Alegra Lidera</label><label><input type="checkbox" name="companies" value="alianza" checked>Alegra Alianza</label><label><input type="checkbox" name="companies" value="prosperar" checked>Alegra Prosperar</label></fieldset>
       <button class="boton boton--primario" id="usersCreateButton" type="submit">Crear usuario</button>
     </form>
     <p class="users-message" id="usersFormMessage" role="status"></p>
@@ -260,8 +346,8 @@
   <p class="history-message" id="usersMessage" role="status">Consultando usuarios…</p>
   <div class="tabla-wrap">
     <table class="tabla users-table">
-      <thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Acceso</th><th>Estado</th><th>Creado</th><th>Último ingreso</th></tr></thead>
-      <tbody id="usersBody"><tr><td colspan="7" class="tabla__vacio">Sin consulta.</td></tr></tbody>
+      <thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Empresas</th><th>Acceso</th><th>Estado</th><th>Creado</th><th>Último ingreso</th><th></th></tr></thead>
+      <tbody id="usersBody"><tr><td colspan="9" class="tabla__vacio">Sin consulta.</td></tr></tbody>
     </table>
   </div>
 </section>
@@ -275,13 +361,28 @@
       </footer>
     </div>
     <div class="lateral-fondo" id="sidebarBackdrop" aria-hidden="true"></div>
+<dialog id="pagosEnviarDialog" class="alegra-dialog" aria-labelledby="pagosEnviarTitulo"><h2 id="pagosEnviarTitulo">Enviar pagos a Alegra</h2><p id="pagosEnviarResumen"></p><p class="campo__nota" id="pagosEnviarNota">Las filas con avisos no se envían. Lo que Alegra confirme sale de la hoja y queda en «Pagos registrados».</p><div class="acciones"><button class="boton boton--plano" type="button" id="pagosEnviarCancelar">Cancelar</button><button class="boton boton--primario" type="button" id="pagosEnviarConfirmar">Sí, enviar</button></div></dialog>
+<dialog id="pagosCuentaDialog" class="alegra-dialog" aria-labelledby="pagosCuentaTitulo"><form method="dialog" id="pagosCuentaForm" novalidate><h2 id="pagosCuentaTitulo">Agregar cuenta contable</h2><p class="campo__nota" id="pagosCuentaEmpresa"></p>
+<label class="campo"><span>Catálogo</span><select name="kind"><option value="concepto">Concepto (cuenta contable)</option><option value="cuenta_bancaria">Cuenta bancaria</option><option value="centro_costos">Centro de costos</option><option value="contacto">Contacto</option></select></label>
+<label class="campo"><span>Nombre</span><input name="name" type="text" maxlength="200" autocomplete="off" placeholder="61555005 COSTOS POR AUTENTICACIONES RCH" required></label>
+<label class="campo"><span>ID en Alegra</span><input name="id" type="text" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="9297" required></label>
+<p class="users-message" id="pagosCuentaMensaje" role="status"></p>
+<div class="acciones"><button class="boton boton--plano" type="button" id="pagosCuentaCancelar">Cancelar</button><button class="boton boton--primario" type="submit" id="pagosCuentaGuardar">Agregar</button></div></form></dialog>
+<dialog id="pagosRevisionDialog" class="alegra-dialog" aria-labelledby="pagosRevisionTitulo"><h2 id="pagosRevisionTitulo">Pago por revisar</h2><p id="pagosRevisionTexto"></p><p class="campo__nota">Busca el pago en Alegra. Si quedó registrado, escribe su número; si no quedó, vuelve a intentarlo.</p><label class="campo"><span>Número del pago en Alegra</span><input id="pagosRevisionNumero" type="text" inputmode="numeric" maxlength="15" autocomplete="off"></label><p class="users-message" id="pagosRevisionMensaje" role="status"></p><div class="acciones"><button class="boton boton--plano" type="button" id="pagosRevisionCerrar">Cerrar</button><button class="boton boton--plano" type="button" id="pagosRevisionReintentar">No quedó: volver a intentar</button><button class="boton boton--primario" type="button" id="pagosRevisionRegistrado">Sí quedó registrado</button></div></dialog>
+<dialog id="registroDialog" class="alegra-dialog alegra-dialog--ancho" aria-labelledby="registroTitulo"><h2 id="registroTitulo">Detalle del pago</h2><dl class="registro-detalle" id="registroDatos"></dl><h3 class="registro-subtitulo">Trazabilidad</h3><ol class="registro-eventos" id="registroEventos"></ol><details class="registro-tecnico"><summary>Lo que se envió y lo que respondió Alegra</summary><pre id="registroTecnico"></pre></details><div class="acciones"><button class="boton boton--primario" type="button" id="registroCerrar">Cerrar</button></div></dialog>
+<dialog id="usersAccessDialog" class="alegra-dialog" aria-labelledby="usersAccessTitle"><form method="dialog" id="usersAccessForm" novalidate><h2 id="usersAccessTitle">Permisos</h2><p class="campo__nota" id="usersAccessWho"></p>
+<label class="campo"><span>Rol</span><select name="role"><option value="contabilidad">Contabilidad: digita y envía</option><option value="digitador">Digitador: solo digita</option><option value="administrador">Administrador: todo y usuarios</option></select></label>
+<fieldset class="users-companies"><legend>Empresas</legend><label><input type="checkbox" name="companies" value="siesa_alianza">Siesa Alianza</label><label><input type="checkbox" name="companies" value="antiguo">Alegra Antiguo</label><label><input type="checkbox" name="companies" value="lidera">Alegra Lidera</label><label><input type="checkbox" name="companies" value="alianza">Alegra Alianza</label><label><input type="checkbox" name="companies" value="prosperar">Alegra Prosperar</label></fieldset>
+<p class="users-message" id="usersAccessMessage" role="status"></p>
+<div class="acciones"><button class="boton boton--plano" type="button" id="usersAccessCancel">Cancelar</button><button class="boton boton--primario" type="submit" id="usersAccessSave">Guardar permisos</button></div></form></dialog>
 <dialog id="alegraConfirmDialog" class="alegra-dialog" aria-labelledby="alegraConfirmTitle"><h2 id="alegraConfirmTitle">Confirmar activación</h2><p id="alegraConfirmMessage"></p><p class="campo__nota">La cuenta quedará bloqueada durante 15 minutos.</p><div class="acciones"><button class="boton boton--plano" type="button" id="alegraCancel">Cancelar</button><button class="boton boton--primario" type="button" id="alegraConfirm">Sí, activar</button></div></dialog>
-    <script src="/session.js?v=20261218-usuarios"></script>
+    <script src="/session.js?v=20261223-permisos"></script>
     <script src="/app.js?v=20261112-login"></script>
     <script src="/history.js?v=20261112-login"></script>
     <script src="/alegra.js?v=20261117-cuentas"></script>
-    <script src="/users.js?v=20261218-clave"></script>
-    <script src="/navigation.js?v=20261218-usuarios"></script>
+    <script src="/users.js?v=20261223-permisos"></script>
+    <script src="/alegra_pagos.js?v=20261223-pagos"></script>
+    <script src="/navigation.js?v=20261223-pagos"></script>
 
   </body>
 </html>
