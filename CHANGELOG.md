@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.2 - 2026-12-23
+
+- Se retira el «Activador Make» de Alegra: sale del menú de cada empresa, se quita su página y /alegra lleva a Inicio. Los pagos de Alegra se suben desde «Subir pagos» de cada empresa.
+
 ## 0.6.1 - 2026-12-23
 
 - Siesa Alianza queda como Alegra: el menú muestra solo «Subir pagos» y «Pagos registrados» (antes «Histórico de recibos»).
