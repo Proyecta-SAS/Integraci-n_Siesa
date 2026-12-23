@@ -215,6 +215,32 @@ class PagosTests(TestCase):
         self.assertEqual((november['desde'], november['hasta'], november['cards']['count']), ('2026-11-01', '2026-11-30', 1))
         self.assertEqual(self.pagos.registered('lidera', {'tipo': 'out'})['total'], 1)
 
+    def test_alegra_accounts_refresh_by_themselves(self):
+        class RealApi(SimulatedAlegra):
+            simulated = False
+
+            def __init__(self):
+                super().__init__()
+                self.banks, self.reads = [('BANCOLOMBIA 4204', '3')], 0
+
+            def catalogs(self):
+                self.reads += 1
+                return {'cuenta_bancaria': list(self.banks), 'concepto': [('1 ACTIVO', '5001')], 'centro_costos': []}
+
+        self.api = RealApi()
+        def audits():
+            with self.db.transaction() as conn:
+                return conn.execute("SELECT COUNT(*) AS n FROM alegra_auditoria WHERE action='catalogos_alegra'").fetchone()['n']
+        banks = lambda: [item['name'] for item in self.pagos.catalogs('lidera')['catalogs']['cuenta_bancaria']]
+        self.assertEqual(banks(), ['BANCOLOMBIA 4204'])  # La primera consulta reemplaza la hoja.
+        self.api.banks.append(('Recaudadora Ecollect', '23'))
+        self.assertEqual(banks(), ['BANCOLOMBIA 4204'])  # Antes de 10 minutos no vuelve a consultar.
+        self.now += 601
+        self.assertEqual(banks(), ['BANCOLOMBIA 4204', 'Recaudadora Ecollect'])
+        self.now += 601
+        banks()
+        self.assertEqual((self.api.reads, audits()), (3, 2))  # Sin cambios no escribe ni audita.
+
     def test_catalogs_from_alegra_replace_the_sheet_and_keep_manual_entries(self):
         class RealApi(SimulatedAlegra):
             simulated = False

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.4 - 2026-12-23
+
+- Con conexión real, las cuentas contables (conceptos), las cuentas bancarias y los centros de costos se traen solos de Alegra al abrir «Subir pagos», como máximo cada 10 minutos. Así una cuenta creada en Alegra aparece sola en la lista. Solo se escribe y se audita cuando algo cambia.
+
 ## 0.6.3 - 2026-12-23
 
 - El token de Alegra se acepta aunque se pegue con comillas, espacios, saltos de línea, «Bearer» o «ALEGRA_API_TOKEN_X=».

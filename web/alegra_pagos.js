@@ -72,8 +72,11 @@
 
   // ------------------------------------------------------------- catálogos
   async function loadCatalogs(company, force = false) {
-    if (!force && state.catalogs[company]) return state.catalogs[company];
+    // Se vuelven a pedir cada 10 minutos: el servidor trae de Alegra las cuentas nuevas.
+    const cached = state.catalogs[company];
+    if (!force && cached && Date.now() - cached.loadedAt < 600000) return cached;
     const data = await api(company, 'catalogos');
+    data.loadedAt = Date.now();
     state.catalogs[company] = data;
     const holder = $('#pagosDatalists');
     holder.querySelectorAll(`[data-company="${company}"]`).forEach(node => node.remove());

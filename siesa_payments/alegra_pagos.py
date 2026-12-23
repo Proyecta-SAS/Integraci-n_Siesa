@@ -11,6 +11,7 @@ import base64
 import csv
 import io
 import json
+import logging
 import os
 import re
 import threading
@@ -26,6 +27,9 @@ CONFIG_FILE = Path(__file__).resolve().parent.parent / "config" / "alegra_empres
 API_URL = "https://api.alegra.com/api/v1/"
 PAGE_SIZE = 50
 MAX_ROWS = 1000
+SYNC_EVERY = 600  # segundos entre consultas automáticas de cuentas y conceptos
+AUTO_USER = "automatico"
+LOGGER = logging.getLogger(__name__)
 
 # Columnas de la hoja, en el mismo orden (A:K y el bloque para crear contactos M:V).
 FIELDS = (
@@ -281,6 +285,7 @@ class AlegraPagos:
         self.api_factory = api_factory or self._env_api
         self.jobs, self.jobs_lock = {}, threading.Lock()
         self._simulated = {}
+        self._synced, self.sync_lock = {}, threading.Lock()
 
     # -- empresas y conexión
     def company(self, key):
@@ -352,8 +357,46 @@ class AlegraPagos:
                 item["label"] = f"{item['name']} · ID {item['id']}" if repeated else item["name"]
         return grouped
 
+    def refresh_catalogs(self, key, *, force=False, user=AUTO_USER):
+        """Trae de Alegra cuentas bancarias, conceptos y centros de costos si pasaron SYNC_EVERY segundos.
+
+        Así una cuenta creada en Alegra aparece sola en las listas. Solo escribe si algo cambió."""
+        api = self.api_factory(key)
+        if api is None or getattr(api, "simulated", False):
+            return None
+        with self.sync_lock:
+            if not force and self.clock() - self._synced.get(key, 0) < SYNC_EVERY:
+                return None
+            self._synced[key] = self.clock()
+        try:
+            catalogs = api.catalogs()
+        except AlegraApiError as error:
+            if force:
+                raise
+            LOGGER.warning("No se pudieron actualizar los catálogos de %s: %s", key, error)
+            return None
+        if not catalogs["concepto"] or not catalogs["cuenta_bancaria"]:
+            if force:
+                raise PagosError("Alegra no devolvió conceptos o cuentas bancarias; no se cambió nada", 502)
+            return None
+        changes = {}
+        with self.db.transaction() as conn:
+            for kind, items in catalogs.items():
+                current = {(row["external_id"], row["name"]) for row in conn.execute(
+                    "SELECT external_id, name FROM alegra_catalogo WHERE company=? AND kind=? AND source='alegra'", (key, kind))}
+                stale = conn.execute("SELECT COUNT(*) AS n FROM alegra_catalogo WHERE company=? AND kind=? AND source='hoja'",
+                                     (key, kind)).fetchone()["n"]
+                wanted = {(external, name[:200]) for name, external in items if name and external}
+                if wanted != current or stale:
+                    self._replace(conn, key, kind, items, "alegra", user)
+                    changes[kind] = {"total": len(wanted), "nuevos": sorted(name for _, name in wanted - current)[:20]}
+            if changes:
+                self._audit(conn, key, user, "catalogos_alegra", "", changes)
+        return {kind: len(items) for kind, items in catalogs.items()}
+
     def catalogs(self, key):
         self.company(key)
+        self.refresh_catalogs(key)
         with self.db.transaction() as conn:
             grouped = self._labelled(self._catalog_rows(conn, key))
         return {"catalogs": grouped, "fixed": {"tipo": list(TYPES), "metodo": list(METHODS), "cliente": ["", "CREAR"],
@@ -392,16 +435,9 @@ class AlegraPagos:
         if self.catalog_job(key).get("running"):
             raise PagosError("Ya se están actualizando los catálogos de esta empresa", 409)
         try:
-            catalogs = api.catalogs()
+            counts = self.refresh_catalogs(key, force=True, user=user)
         except AlegraApiError as error:
             raise PagosError(f"No se pudieron leer los catálogos: {error}", 502) from None
-        if not catalogs["concepto"] or not catalogs["cuenta_bancaria"]:
-            raise PagosError("Alegra no devolvió conceptos o cuentas bancarias; no se cambió nada", 502)
-        with self.db.transaction() as conn:
-            for kind, items in catalogs.items():
-                self._replace(conn, key, kind, items, "alegra", user)
-            counts = {kind: len(items) for kind, items in catalogs.items()}
-            self._audit(conn, key, user, "catalogos_alegra", "", counts)
         state = {"running": True, "done": 0, "total": 0, "started_by": user, "started_at": int(self.clock())}
         with self.jobs_lock:
             self.jobs["catalogo:" + key] = state
