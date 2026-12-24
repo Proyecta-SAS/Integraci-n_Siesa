@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.6 - 2026-12-24
+
+- «Importar Excel» acepta la plantilla descargada: la columna «Tipo» (contacto nuevo) ya no se confunde con «Tipo de transacción».
+
 ## 0.6.5 - 2026-12-24
 
 - «Subir pagos» funciona como Excel: columnas con letras y filas numeradas, alto fijo (lo que se escribe no agranda la celda) y el «Estado» en una sola línea con el detalle al pasar el mouse.

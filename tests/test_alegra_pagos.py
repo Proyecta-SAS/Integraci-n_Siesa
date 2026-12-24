@@ -189,6 +189,15 @@ class PagosTests(TestCase):
         header = [hoja_excel.cell_text(cell) for cell in hoja_excel.read_table('p.xlsx', content)[0]]
         self.assertEqual(header[:3], ['Cuenta bancaria', 'Fecha', 'Contacto'])
         self.assertEqual(len(header), 21)
+        # La plantilla llena (con el bloque de contacto nuevo) se vuelve a importar tal cual.
+        values = {'Cuenta bancaria': 'BANCOLOMBIA 4204', 'Fecha': '23/12/2026', 'Contacto': '', 'Tipo de transacción': 'Ingreso',
+                  'Método de pago': 'Transferencia', 'Concepto': '1 ACTIVO', 'Cantidad': 1, 'Valor': 150000, 'Cliente': 'CREAR',
+                  'Tipo': 'Cliente', 'Nombre': 'ANA'}
+        filled = excel_file([header, [values.get(label) for label in header]])
+        data = self.pagos.parse_import('lidera', 'p.xlsx', base64.b64encode(filled).decode(), USER)
+        imported = data['rows'][0]
+        self.assertEqual((data['missing'], imported['tipo'], imported['tipo_contacto'], imported['cliente'], imported['nombre']),
+                         ([], 'Ingreso', 'Cliente', 'CREAR', 'ANA'))
 
     def test_rows_are_validated_against_the_catalogs(self):
         good, bad = self.save(row(), row(cuenta_bancaria='OTRO BANCO', valor='', tipo='Venta', concepto='1 activo'))
