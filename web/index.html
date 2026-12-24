@@ -6,7 +6,7 @@
     <title>Avanzar | Siesa y Alegra</title>
     <link rel="stylesheet" href="/styles.css?v=20261112-login">
     <link rel="stylesheet" href="/portal.css?v=20261222-salir">
-    <link rel="stylesheet" href="/alegra_pagos.css?v=20261223-token">
+    <link rel="stylesheet" href="/alegra_pagos.css?v=20261224-hoja">
     <script src="/embed.js?v=20261201-portal"></script>
   </head>
   <body class="app-ui siesa-ui">
@@ -262,6 +262,9 @@
     <p class="pagos-motivo" id="pagosConexionMotivo" role="status" hidden></p>
     <div class="pagos-acciones">
       <button class="boton boton--plano" type="button" id="pagosAgregarFila">+ Agregar fila</button>
+      <button class="boton boton--plano" type="button" id="pagosImportarExcel">Importar Excel</button>
+      <button class="boton boton--plano" type="button" id="pagosPlantilla">Descargar plantilla</button>
+      <input type="file" id="pagosArchivo" accept=".xlsx,.csv" hidden>
       <button class="boton boton--plano" type="button" id="pagosCuentaBoton" data-send-only>Agregar cuenta contable</button>
       <button class="boton boton--plano" type="button" id="pagosAlegraBoton" data-send-only data-real-only>Actualizar catálogos desde Alegra</button>
       <button class="boton boton--plano" type="button" id="pagosImportarBoton" data-send-only>Actualizar catálogos desde la hoja</button>
@@ -271,7 +274,7 @@
   <p class="alegra-feedback" id="pagosMensaje" role="status">Cargando la hoja…</p>
   <div class="pagos-progreso panel" id="pagosProgreso" hidden><span id="pagosProgresoTexto">Enviando…</span><progress id="pagosProgresoBarra" max="1" value="0"></progress></div>
   <div class="hoja-wrap" id="pagosHojaWrap"><table class="hoja" id="pagosHoja"><thead></thead><tbody></tbody></table></div>
-  <p class="campo__nota pagos-ayuda">Escribe o pega filas desde Excel (Ctrl+V sobre una celda). Cada cambio se guarda solo. Para un contacto nuevo escribe <strong>CREAR</strong> en «Cliente» y llena el bloque de contacto. Lo que Alegra confirma sale de esta hoja y queda en «Pagos registrados».</p>
+  <p class="campo__nota pagos-ayuda">Funciona como Excel: selecciona con el mouse o con Shift + flechas; Ctrl+C, Ctrl+X y Ctrl+V copian, cortan y pegan (también desde Excel); Supr borra; Ctrl+Z deshace; F2 o doble clic edita una celda. También puedes subir un Excel con «Importar Excel» (usa «Descargar plantilla» para tener las columnas en orden). Cada cambio se guarda solo. Para un contacto nuevo escribe <strong>CREAR</strong> en «Cliente» y llena el bloque de contacto. Lo que Alegra confirma sale de esta hoja y queda en «Pagos registrados».</p>
   <div id="pagosDatalists" hidden></div>
 </section>
 <section class="workspace-page" id="alegra-registrados" aria-labelledby="pageTitle" hidden>
@@ -374,7 +377,7 @@
     <script src="/app.js?v=20261112-login"></script>
     <script src="/history.js?v=20261112-login"></script>
     <script src="/users.js?v=20261223-permisos"></script>
-    <script src="/alegra_pagos.js?v=20261223-sync"></script>
+    <script src="/alegra_pagos.js?v=20261224-hoja"></script>
     <script src="/navigation.js?v=20261223-sinmake"></script>
 
   </body>

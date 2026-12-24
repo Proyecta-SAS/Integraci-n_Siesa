@@ -9,7 +9,11 @@ from pathlib import Path
 from unittest import TestCase
 from unittest.mock import patch
 
-from siesa_payments import web_server
+import base64
+import io
+import zipfile
+
+from siesa_payments import hoja_excel, web_server
 from siesa_payments.alegra_pagos import (AlegraApi, AlegraApiError, AlegraPagos, PagosError, SimulatedAlegra, parse_amount,
                                          parse_catalog_csv, parse_date)
 from siesa_payments.application import Application
@@ -37,6 +41,38 @@ def row(**values):
             'metodo': 'Transferencia', 'concepto': '1 ACTIVO', 'cantidad': '1', 'valor': '150.000', 'nota': 'Recibo 1',
             'observaciones': 'Obs'}
     return {**base, **values}
+
+
+def excel_file(rows):
+    """Un .xlsx como lo guarda Excel: textos compartidos, números y fechas como número de serie."""
+    strings, cells_xml = [], []
+    for r, values in enumerate(rows, 1):
+        cells = []
+        for c, value in enumerate(values):
+            ref = f"{chr(65 + c)}{r}"
+            if value is None:
+                continue
+            if isinstance(value, (int, float)):
+                cells.append(f'<c r="{ref}"><v>{value}</v></c>')
+            else:
+                strings.append(value)
+                cells.append(f'<c r="{ref}" t="s"><v>{len(strings) - 1}</v></c>')
+        cells_xml.append(f'<row r="{r}">{"".join(cells)}</row>')
+    ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+    shared = "".join(f"<si><t>{text}</t></si>" for text in strings)
+    files = {
+        "xl/workbook.xml": f'<workbook {ns} xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+                           '<sheets><sheet name="Pagos" sheetId="1" r:id="rId7"/></sheets></workbook>',
+        "xl/_rels/workbook.xml.rels": '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                                      '<Relationship Id="rId7" Type="worksheet" Target="worksheets/hoja2.xml"/></Relationships>',
+        "xl/sharedStrings.xml": f"<sst {ns}>{shared}</sst>",
+        "xl/worksheets/hoja2.xml": f'<worksheet {ns}><sheetData>{"".join(cells_xml)}</sheetData></worksheet>',
+    }
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as book:
+        for name, text in files.items():
+            book.writestr(name, text)
+    return buffer.getvalue()
 
 
 class FailingApi(SimulatedAlegra):
@@ -104,6 +140,55 @@ class PagosTests(TestCase):
 
     def save(self, *rows):
         return self.pagos.save_drafts('lidera', [{'data': data} for data in rows], USER)['rows']
+
+    def test_payments_are_imported_from_excel_or_csv_without_saving(self):
+        header = ['Cuenta bancaria', 'Fecha', 'Contacto', 'Tipo de transacción', 'Método de pago', 'Centro de costos',
+                  'Concepto', 'Cantidad', 'Valor', 'Nota', 'Observaciones']
+        content = excel_file([['Pagos de diciembre'], header,
+                              ['BANCOLOMBIA 4204', 46379, 'Consumidor Final', 'Ingreso', 'Transferencia', None, '1 ACTIVO', 1, 150000.0, 'Recibo 9', 'Obs'],
+                              [], ['CAJAS MENORES', '23/12/2026', 'Consumidor Final', 'Egreso', 'Efectivo', None, '1 ACTIVO', 2, 1250.5, None, None]])
+        data = self.pagos.parse_import('lidera', 'pagos.xlsx', base64.b64encode(content).decode(), USER)
+        self.assertTrue(data['headers'])
+        self.assertEqual(data['missing'], [])
+        first, second = data['rows']
+        self.assertEqual((first['fecha'], first['valor'], first['cantidad'], first['nota']), ('2026-12-23', '150000', '1', 'Recibo 9'))
+        self.assertEqual((second['fecha'], second['valor'], second['cantidad'], second['tipo']), ('2026-12-23', '1250.5', '2', 'Egreso'))
+        self.assertEqual(self.pagos.drafts('lidera')['rows'], [])  # solo se leen; la hoja las guarda al mostrarlas
+        self.assertTrue(self.save(first)[0]['ready'])
+        # CSV de Excel en español (punto y coma) y sin encabezados: columnas en el orden de la hoja.
+        csv_text = 'BANCOLOMBIA 4204;23/12/2026;Consumidor Final;Ingreso;Transferencia;;1 ACTIVO;1;150.000;Nota;Obs\n'
+        data = self.pagos.parse_import('lidera', 'pagos.csv', base64.b64encode(csv_text.encode('cp1252')).decode(), USER)
+        self.assertFalse(data['headers'])
+        self.assertEqual((data['rows'][0]['valor'], data['rows'][0]['fecha']), ('150.000', '2026-12-23'))
+        bad = [('pagos.xlsx', b'PK no es zip'), ('pagos.pdf', b'%PDF-1.4'), ('pagos.csv', b''),
+               ('pagos.xlsx', excel_file([header])), ('pagos.xlsx', excel_file([header, header]))]
+        for name, raw_content in bad:
+            with self.assertRaises(PagosError, msg=name):
+                self.pagos.parse_import('lidera', name, base64.b64encode(raw_content).decode(), USER)
+        with self.assertRaises(PagosError):
+            self.pagos.parse_import('lidera', 'x.xlsx', 'no es base64!', USER)
+
+    def test_excel_files_with_entities_or_too_big_are_rejected(self):
+        evil = excel_file([['Cuenta bancaria', 'Fecha', 'Contacto']]).replace(b'', b'')
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(io.BytesIO(evil)) as source, zipfile.ZipFile(buffer, 'w') as target:
+            for item in source.infolist():
+                data = source.read(item)
+                if item.filename == 'xl/sharedStrings.xml':
+                    data = b'<!DOCTYPE sst [<!ENTITY a "aaaa">]>' + data
+                target.writestr(item, data)
+        with self.assertRaises(hoja_excel.ArchivoError):
+            hoja_excel.read_table('x.xlsx', buffer.getvalue())
+        with self.assertRaises(hoja_excel.ArchivoError):
+            hoja_excel.read_table('x.csv', b'a' * (hoja_excel.MAX_FILE_BYTES + 1))
+
+    def test_template_has_the_sheet_columns_and_can_be_read_back(self):
+        template = self.pagos.template('lidera')
+        content = base64.b64decode(template['content'])
+        self.assertTrue(template['name'].endswith('.xlsx'))
+        header = [hoja_excel.cell_text(cell) for cell in hoja_excel.read_table('p.xlsx', content)[0]]
+        self.assertEqual(header[:3], ['Cuenta bancaria', 'Fecha', 'Contacto'])
+        self.assertEqual(len(header), 21)
 
     def test_rows_are_validated_against_the_catalogs(self):
         good, bad = self.save(row(), row(cuenta_bancaria='OTRO BANCO', valor='', tipo='Venta', concepto='1 activo'))
@@ -260,6 +345,10 @@ class PagosTests(TestCase):
         self.assertEqual([item['name'] for item in catalogs['cuenta_bancaria']], ['BANCOLOMBIA 4204', 'Recaudadora Ecollect'])
         self.assertEqual(sorted(item['name'] for item in catalogs['concepto']), ['110510 CAJAS MENORES', '61555005 COSTOS RCH'])
         self.assertEqual(len(catalogs['municipio']), 2)  # Los municipios siguen saliendo de la hoja.
+        with self.db.transaction() as conn:
+            conn.execute("DELETE FROM alegra_catalogo WHERE kind='municipio'")
+        self.pagos.import_from_alegra('lidera', USER)  # Una empresa conectada también recibe los municipios de la hoja.
+        self.assertEqual(len(self.pagos.catalogs('lidera')['catalogs']['municipio']), 2)
         self.assertEqual(self.pagos.catalog_job('lidera')['count'], 2)
         self.api = SimulatedAlegra()
         with self.assertRaises(PagosError):  # La vista simulada no consulta Alegra.
@@ -368,6 +457,12 @@ class PagosHTTPTests(TestCase):
         self.assertEqual(self.request('POST', '/api/alegra/activate', {'tipo': 'alegra_lidera', 'activador': 'ON'}, entry)[0], 403)
         overview = self.request('GET', '/api/alegra/inicio', session=entry)[1]
         self.assertEqual(([item['key'] for item in overview['companies']], overview['siesa']), (['lidera'], False))
+        csv = base64.b64encode('BANCOLOMBIA 4204;23/12/2026;Consumidor Final;Ingreso;Transferencia;;1 ACTIVO;1;5000;;\n'.encode()).decode()
+        status, data = self.request('POST', '/api/alegra/lidera/filas/importar', {'name': 'p.csv', 'content': csv}, entry)
+        self.assertEqual((status, data['rows'][0]['valor']), (200, '5000'))
+        self.assertEqual(self.request('POST', '/api/alegra/alianza/filas/importar', {'name': 'p.csv', 'content': csv}, entry)[0], 403)
+        status, data = self.request('GET', '/api/alegra/lidera/plantilla', session=entry)
+        self.assertEqual((status, data['name']), (200, 'Plantilla_subir_pagos.xlsx'))
         status, data = self.request('POST', '/api/alegra/lidera/enviar', {}, admin)
         self.assertEqual((status, data['job']['ok']), (202, 1))
         self.assertEqual(self.request('GET', '/api/alegra/lidera/registrados', session=entry)[1]['total'], 1)

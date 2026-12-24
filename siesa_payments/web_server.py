@@ -445,6 +445,8 @@ class AppHandler(BaseHTTPRequestHandler):
             self._json({"ok": True, **pagos.catalogs(company)})
         elif action == "envio":
             self._json({"ok": True, "job": pagos.job(company)})
+        elif action == "plantilla":
+            self._json({"ok": True, **pagos.template(company)})
         elif action == "catalogos/estado":
             self._json({"ok": True, "job": pagos.catalog_job(company)})
         elif action == "registrados":
@@ -480,11 +482,13 @@ class AppHandler(BaseHTTPRequestHandler):
         if action == "catalogos/alegra":
             self._json({"ok": True, "counts": pagos.import_from_alegra(company, user)}, status=HTTPStatus.ACCEPTED)
             return True
-        data = self._json_body(2_000_000 if action == "filas" else 4096)
+        data = self._json_body(3_000_000 if action == "filas/importar" else 2_000_000 if action == "filas" else 4096)
         if data is None:
             return True
         if action == "filas":
             self._json({"ok": True, **pagos.save_drafts(company, data.get("rows"), user)})
+        elif action == "filas/importar":
+            self._json({"ok": True, **pagos.parse_import(company, data.get("name", ""), data.get("content", ""), user)})
         elif action == "filas/eliminar":
             self._json({"ok": True, **pagos.delete_draft(company, str(data.get("id", "")), user)})
         elif action == "filas/revision":

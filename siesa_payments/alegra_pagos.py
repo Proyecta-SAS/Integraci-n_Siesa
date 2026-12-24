@@ -16,12 +16,15 @@ import os
 import re
 import threading
 import time
+import unicodedata
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from uuid import uuid4
+
+from siesa_payments import hoja_excel
 
 CONFIG_FILE = Path(__file__).resolve().parent.parent / "config" / "alegra_empresas.json"
 API_URL = "https://api.alegra.com/api/v1/"
@@ -438,6 +441,7 @@ class AlegraPagos:
             counts = self.refresh_catalogs(key, force=True, user=user)
         except AlegraApiError as error:
             raise PagosError(f"No se pudieron leer los catálogos: {error}", 502) from None
+        counts = {**counts, "municipio": self._sheet_municipalities(key, user)}
         state = {"running": True, "done": 0, "total": 0, "started_by": user, "started_at": int(self.clock())}
         with self.jobs_lock:
             self.jobs["catalogo:" + key] = state
@@ -461,6 +465,24 @@ class AlegraPagos:
             result = {"error": f"No se pudieron traer los contactos: {error}"}
         with self.jobs_lock:
             self.jobs["catalogo:" + key].update(running=False, finished_at=int(self.clock()), **result)
+
+    def _sheet_municipalities(self, key, user):
+        """Los municipios no están en la API de pagos: salen de la pestaña «ID» de la hoja (si se puede leer)."""
+        company = self.company(key)
+        try:
+            municipalities = parse_catalog_csv(self.csv_fetcher(company["spreadsheet_id"], company["id_gid"])).get("municipio", [])
+        except Exception:  # Sin la hoja se conservan los municipios que ya había.
+            LOGGER.warning("No se pudieron leer los municipios de la hoja de %s", key)
+            return None
+        if not municipalities:
+            return None
+        with self.db.transaction() as conn:
+            conn.execute("DELETE FROM alegra_catalogo WHERE company=? AND kind='municipio' AND source='hoja'", (key,))
+            for name, external in municipalities:
+                conn.execute("""INSERT INTO alegra_catalogo(company,kind,external_id,name,source,created_by,created_at)
+                    VALUES(?,?,?,?,'hoja',?,?) ON CONFLICT(company,kind,external_id) DO NOTHING""",
+                             (key, "municipio", external, name, user, int(self.clock())))
+        return len(municipalities)
 
     def import_catalogs(self, key, user):
         """Reemplaza los catálogos traídos de la hoja; conserva las cuentas agregadas en la aplicación."""
@@ -694,6 +716,66 @@ class AlegraPagos:
             lookup = self._lookup(conn, key)
             records = [conn.execute("SELECT * FROM alegra_borradores WHERE id=?", (draft_id,)).fetchone() for draft_id in saved]
         return {"rows": [self._draft_view(record, lookup) for record in records], "blocked": len(blocked)}
+
+    # -- importar pagos desde Excel
+    @staticmethod
+    def _header_key(text):
+        plain = unicodedata.normalize("NFD", str(text or "")).encode("ascii", "ignore").decode().lower()
+        return " ".join(re.sub(r"[^a-z0-9]+", " ", plain).split())
+
+    def template(self, key):
+        """Plantilla de Excel con las columnas de «Subir pagos», en el mismo orden de la hoja."""
+        self.company(key)
+        widths = [24, 12, 30, 18, 18, 20, 36, 10, 14, 24, 24, 10, 18, 30, 22, 18, 18, 24, 32, 28, 28]
+        content = hoja_excel.write_xlsx([label for _, label in FIELDS], widths)
+        return {"name": "Plantilla_subir_pagos.xlsx", "content": base64.b64encode(content).decode("ascii")}
+
+    def parse_import(self, key, filename, content_b64, user):
+        """Filas de un Excel o CSV de contabilidad, sin guardarlas: la hoja las muestra para revisarlas."""
+        self.company(key)
+        if not isinstance(content_b64, str) or not isinstance(filename, str):
+            raise PagosError("Archivo no válido")
+        try:
+            content = base64.b64decode(content_b64, validate=True)
+        except ValueError as error:
+            raise PagosError("Archivo no válido") from error
+        try:
+            table = hoja_excel.read_table(filename, content)
+        except hoja_excel.ArchivoError as error:
+            raise PagosError(str(error)) from error
+        labels = {self._header_key(label): field for field, label in FIELDS}
+        labels.update({self._header_key(field): field for field in FIELD_KEYS})
+        labels.update({"tipo transaccion": "tipo", "metodo": "metodo", "municipio": "municipio",
+                       "responsabilidad tributaria": "responsabilidad", "tipo de persona": "tipo_persona"})
+        header_at, mapping = None, {}
+        for position, row in enumerate(table[:10]):
+            found = {index: labels[self._header_key(hoja_excel.cell_text(cell))] for index, cell in enumerate(row)
+                     if self._header_key(hoja_excel.cell_text(cell)) in labels}
+            if len(found) >= 3:
+                header_at, mapping = position, found
+                break
+        if header_at is None:
+            # Sin encabezados: las columnas van en el mismo orden de la hoja (A = Cuenta bancaria).
+            mapping = dict(enumerate(FIELD_KEYS))
+        if len(set(mapping.values())) != len(mapping):
+            raise PagosError("El archivo tiene columnas repetidas")
+        rows = []
+        for row in table[(header_at + 1) if header_at is not None else 0:]:
+            data = {field: hoja_excel.cell_text(row[index], as_date=field == "fecha")
+                    for index, field in mapping.items() if index < len(row)}
+            if not any(data.values()):
+                continue
+            if sum(1 for value in data.values() if self._header_key(value) in labels) >= 3:
+                continue  # encabezado repetido (por ejemplo, al juntar dos hojas)
+            rows.append(self.clean(data))
+        if not rows:
+            raise PagosError("El archivo no tiene pagos para importar")
+        if len(rows) > 500:
+            raise PagosError("El archivo tiene más de 500 pagos; divídelo en partes de 500 como máximo")
+        missing = [label for field, label in FIELDS[:11] if field not in mapping.values()]
+        with self.db.transaction() as conn:
+            self._audit(conn, key, user, "archivo_leido", "", {"archivo": filename[:120], "filas": len(rows)})
+        return {"rows": rows, "headers": header_at is not None, "missing": missing}
 
     def delete_draft(self, key, draft_id, user):
         self.company(key)

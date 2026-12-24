@@ -92,82 +92,136 @@
   const listId = (company, column) => column.list ? `dl-${company}-${column.list}` : column.fixed ? `dl-${company}-fijo_${column.fixed}` : null;
 
   // ------------------------------------------------------------- hoja «Subir pagos»
+  // Funciona como Excel: celda activa, rango seleccionado, atajos de teclado y portapapeles.
+  const MIN_ROWS = 25;
+  const SAVE_BATCH = 400;
+  const grid = { ar: 0, ac: 0, cr: 0, cc: 0, editing: null, original: '', dragging: false, undo: [], redo: [] };
+  const hasData = row => Boolean(row.id) || Object.values(row.data).some(value => String(value || '').trim());
+  const locked = row => row.status === 'enviando' || row.status === 'revisar';
+  const letter = index => { let text = ''; for (index += 1; index; index = Math.floor((index - 1) / 26)) text = String.fromCharCode(65 + (index - 1) % 26) + text; return text; };
+  const widthStyle = column => ({ width: `${column.width}px`, minWidth: `${column.width}px`, maxWidth: `${column.width}px` });
+
   function renderHead() {
     const thead = $('#pagosHoja thead');
     const pagoCols = COLUMNS.filter(column => !column.nuevo).length;
+    const letters = el('tr', { class: 'hoja__letras' }, el('th', { class: 'hoja__num hoja__esquina', rowspan: '3' }));
+    COLUMNS.forEach((column, index) => letters.append(el('th', { class: 'hoja__letra', 'data-col': String(index), style: widthStyle(column), text: letter(index) })));
+    letters.append(el('th', { class: 'hoja__letra hoja__estado' }), el('th', { class: 'hoja__letra hoja__acciones' }));
     const groups = el('tr', { class: 'hoja__grupos' },
-      el('th', { class: 'hoja__num', rowspan: '2', text: '#' }),
       el('th', { colspan: String(pagoCols), text: 'Pago' }),
       el('th', { class: 'hoja__nuevo', colspan: String(COLUMNS.length - pagoCols), text: 'Contacto nuevo · solo si en «Cliente» escribes CREAR' }),
       el('th', { class: 'hoja__estado', rowspan: '2', text: 'Estado' }),
       el('th', { class: 'hoja__acciones', rowspan: '2' }));
-    const names = el('tr');
-    for (const column of COLUMNS) names.append(el('th', { class: column.nuevo ? 'hoja__nuevo' : '', style: { minWidth: `${column.width}px` }, text: column.label }));
-    thead.replaceChildren(groups, names);
+    const names = el('tr', { class: 'hoja__nombres' });
+    for (const column of COLUMNS) names.append(el('th', { class: column.nuevo ? 'hoja__nuevo' : '', title: column.label, text: column.label }));
+    thead.replaceChildren(letters, groups, names);
+    // Ancho fijo por columna (como Excel): lo que se escribe no agranda la celda.
+    $('#pagosHoja').style.width = `${COLUMNS.reduce((total, column) => total + column.width, 0) + 46 + 260 + 48}px`;
   }
 
   function statusCell(row) {
     const td = el('td', { class: 'hoja__estado' });
     const cell = el('div', { class: 'hoja__estado-caja' });
     td.append(cell);
+    const add = (pill, tone, detail) => {
+      cell.append(el('span', { class: `pildora${tone ? ` pildora--${tone}` : ''}`, text: pill }));
+      if (detail) cell.append(el('small', { text: detail }));
+      td.title = [pill, detail].filter(Boolean).join(': ');
+    };
     if (row.status === 'revisar') {
-      cell.append(el('span', { class: 'pildora pildora--pendiente', text: 'Por revisar' }),
-        el('small', { text: row.error }),
-        state.canSend ? el('button', { class: 'boton boton--plano boton--sm', type: 'button', text: 'Revisar', onclick: () => openReview(row) }) : null);
-    } else if (row.status === 'enviando') {
-      cell.append(el('span', { class: 'pildora pildora--info', text: 'Enviando…' }));
-    } else if (!row.id) {
-      cell.append(el('span', { class: 'pildora', text: 'Sin guardar' }));
-    } else if (row.status === 'error') {
-      cell.append(el('span', { class: 'pildora pildora--novedad', text: STATUS.error }), el('small', { text: row.error }));
-      if (row.issues.length) cell.append(el('small', { text: row.issues.join(' · ') }));
-    } else if (row.ready) {
-      cell.append(el('span', { class: 'pildora pildora--ok', text: 'Lista' }), el('small', { text: money(row.total) }));
-    } else {
-      cell.append(el('span', { class: 'pildora pildora--pendiente', text: 'Con avisos' }), el('small', { text: row.issues.join(' · ') }));
-    }
-    if (row.contact_created && row.status !== 'revisar') cell.append(el('small', { text: 'Contacto ya creado en Alegra' }));
+      add('Por revisar', 'pendiente', row.error);
+      if (state.canSend) cell.append(el('button', { class: 'boton boton--plano boton--sm', type: 'button', text: 'Revisar', onclick: () => openReview(row) }));
+    } else if (row.status === 'enviando') add('Enviando…', 'info');
+    else if (!row.id) { if (hasData(row)) add('Sin guardar', ''); }
+    else if (row.status === 'error') add(STATUS.error, 'novedad', [row.error, ...row.issues].filter(Boolean).join(' · '));
+    else if (row.ready) add('Lista', 'ok', money(row.total));
+    else add('Con avisos', 'pendiente', row.issues.join(' · '));
+    if (row.contact_created && row.status !== 'revisar') td.title += ' · Contacto ya creado en Alegra';
     return td;
   }
 
+  function rowClass(row) {
+    return `hoja__fila hoja__fila--${row.id ? row.status : 'local'}${row.ready ? ' hoja__fila--lista' : ''}`;
+  }
+
   function renderRow(row, index) {
-    const locked = row.status === 'enviando' || row.status === 'revisar';
-    const tr = el('tr', { 'data-key': row.key, class: `hoja__fila hoja__fila--${row.id ? row.status : 'local'}${row.ready ? ' hoja__fila--lista' : ''}` });
+    const tr = el('tr', { 'data-key': row.key, 'data-row': String(index), class: rowClass(row) });
     tr.append(el('td', { class: 'hoja__num', text: String(index + 1) }));
     const creating = (row.data.cliente || '').toUpperCase() === 'CREAR';
     COLUMNS.forEach((column, columnIndex) => {
       const input = el('input', { type: 'text', value: row.data[column.key] || '', list: listId(state.company, column),
         placeholder: column.placeholder || '', 'aria-label': `${column.label}, fila ${index + 1}`, autocomplete: 'off',
-        'data-column': String(columnIndex), inputmode: column.numeric ? 'decimal' : null, disabled: locked,
+        spellcheck: 'false', 'data-col': String(columnIndex), inputmode: column.numeric ? 'decimal' : null, readonly: locked(row),
         class: column.numeric ? 'hoja__input hoja__input--num' : 'hoja__input' });
-      input.addEventListener('change', () => { row.data[column.key] = input.value.trim(); markDirty(row); });
-      input.addEventListener('paste', event => onPaste(event, row, columnIndex));
-      input.addEventListener('keydown', event => onKey(event, index, columnIndex));
-      const cell = el('td', { class: column.nuevo ? `hoja__nuevo${creating ? '' : ' hoja__nuevo--apagado'}` : '' }, input);
-      tr.append(cell);
+      tr.append(el('td', { 'data-col': String(columnIndex), style: widthStyle(column),
+        class: column.nuevo ? `hoja__nuevo${creating ? '' : ' hoja__nuevo--apagado'}` : '' }, input));
     });
     tr.append(statusCell(row));
-    const remove = el('button', { class: 'boton-icono hoja__borrar', type: 'button', title: 'Eliminar fila', 'aria-label': `Eliminar fila ${index + 1}`, disabled: locked, text: '×' });
-    remove.addEventListener('click', () => confirmRemove(remove, row));
-    tr.append(el('td', { class: 'hoja__acciones' }, remove));
+    const actions = el('td', { class: 'hoja__acciones' });
+    if (hasData(row)) {
+      const remove = el('button', { class: 'boton-icono hoja__borrar', type: 'button', title: 'Eliminar fila', 'aria-label': `Eliminar fila ${index + 1}`, disabled: locked(row), text: '×' });
+      remove.addEventListener('click', () => confirmRemove(remove, row));
+      actions.append(remove);
+    }
+    tr.append(actions);
     return tr;
   }
 
+  // Al volver a dibujar se conserva la celda activa y lo que se estaba escribiendo.
+  function activeCell() {
+    const input = document.activeElement;
+    if (!input || !input.classList || !input.classList.contains('hoja__input') || !$('#pagosHoja').contains(input)) return null;
+    return { key: input.closest('tr').dataset.key, col: input.dataset.col, value: input.value, start: input.selectionStart, end: input.selectionEnd };
+  }
+  function restore(active) {
+    if (!active) return;
+    const input = $(`#pagosHoja tbody tr[data-key="${active.key}"] input[data-col="${active.col}"]`);
+    if (!input) return;
+    if (grid.editing && input.value !== active.value) input.value = active.value; // conserva lo que se está escribiendo
+    input.focus({ preventScroll: true });
+    try { input.setSelectionRange(active.start, active.end); } catch { /* sin selección */ }
+  }
+
+  function ensureRows() {
+    let added = false;
+    while (state.rows.length < MIN_ROWS) { state.rows.push(newRow()); added = true; }
+    if (hasData(state.rows[state.rows.length - 1])) { state.rows.push(newRow()); added = true; }
+    return added;
+  }
+
   function renderRows() {
-    const body = $('#pagosHoja tbody');
-    if (!state.rows.length) {
-      body.replaceChildren(el('tr', {}, el('td', { class: 'tabla__vacio', colspan: String(COLUMNS.length + 3),
-        text: 'No hay pagos por subir. Oprime «+ Agregar fila» o pega filas desde Excel.' })));
-    } else {
-      body.replaceChildren(...state.rows.map(renderRow));
-    }
+    ensureRows();
+    const active = activeCell();
+    $('#pagosHoja tbody').replaceChildren(...state.rows.map(renderRow));
+    restore(active);
+    paint();
     renderSummary();
+  }
+
+  // Actualiza una fila sin reconstruir la tabla (no cierra la lista de sugerencias ni mueve el cursor).
+  function refreshRow(row) {
+    const tr = $(`#pagosHoja tbody tr[data-key="${row.key}"]`);
+    if (!tr) return false;
+    const index = state.rows.indexOf(row);
+    const fresh = renderRow(row, index);
+    tr.className = fresh.className;
+    const [status, actions] = [fresh.children[COLUMNS.length + 1], fresh.children[COLUMNS.length + 2]];
+    tr.children[COLUMNS.length + 2].replaceWith(actions);
+    tr.children[COLUMNS.length + 1].replaceWith(status);
+    COLUMNS.forEach((column, columnIndex) => {
+      const cell = tr.children[columnIndex + 1], input = cell.firstElementChild, value = row.data[column.key] || '';
+      cell.className = fresh.children[columnIndex + 1].className;
+      input.readOnly = locked(row);
+      if (!(grid.editing && input === document.activeElement) && input.value !== value) input.value = value;
+    });
+    paint();
+    return true;
   }
 
   function renderSummary() {
     const ready = state.rows.filter(row => row.ready);
     const sum = kind => ready.filter(row => row.data.tipo === kind).reduce((total, row) => total + Number(row.total || 0), 0);
-    $('#pagosFilas').textContent = String(state.rows.length);
+    $('#pagosFilas').textContent = String(state.rows.filter(hasData).length);
     $('#pagosListas').textContent = String(ready.length);
     $('#pagosIngresos').textContent = money(sum('Ingreso'));
     $('#pagosEgresos').textContent = money(sum('Egreso'));
@@ -202,7 +256,7 @@
     state.simulated = data.simulated;
     state.reason = data.reason || '';
     state.job = data.job;
-    const local = state.rows.filter(row => !row.id && Object.values(row.data).some(Boolean));
+    const local = state.rows.filter(row => !row.id && hasData(row));
     state.rows = [...data.rows.map(view => adopt(view)), ...local];
     renderHead();
     renderRows();
@@ -213,6 +267,11 @@
       : state.simulated ? 'Vista local: el envío es simulado y no registra nada en Alegra.' : '';
     say($('#pagosMensaje'), message, false);
     if (data.job && data.job.running) watchJob();
+    // Si los contactos de esta empresa se están cargando (por ejemplo, tras recargar), muestra el avance.
+    showCatalogJob();
+    if (state.canSend && state.configured && !state.simulated && !(catalogJobs[company] && catalogJobs[company].polling)) {
+      api(company, 'catalogos/estado').then(({ job }) => { if (job.running && company === state.company) watchCatalog(company); }).catch(() => {});
+    }
   }
 
   function markDirty(row) {
@@ -225,14 +284,23 @@
   async function flush() {
     if (state.saving || !state.dirty.size) return;
     const company = state.company;
-    const keys = [...state.dirty];
-    state.dirty.clear();
+    const keys = [...state.dirty].slice(0, SAVE_BATCH);
+    keys.forEach(key => state.dirty.delete(key));
     const rows = keys.map(key => state.rows.find(row => row.key === key)).filter(Boolean);
-    if (!rows.length) return;
+    // Una fila guardada que quedó vacía (Supr) se elimina; una fila nueva vacía no se guarda.
+    const emptied = rows.filter(row => row.id && !Object.values(row.data).some(value => String(value || '').trim()));
+    const toSave = rows.filter(row => !emptied.includes(row) && hasData(row));
+    if (!toSave.length && !emptied.length) { renderSummary(); return; }
     state.saving = true;
     renderSummary();
     try {
-      const data = await post(company, 'filas', { rows: rows.map(row => ({ id: row.id || null, data: row.data })) });
+      for (const row of emptied) {
+        await post(company, 'filas/eliminar', { id: row.id }).catch(error => { if (error.status !== 404) throw error; });
+        Object.assign(row, { id: null, status: 'borrador', issues: [], ready: false, error: '', total: '' });
+        refreshRow(row);
+      }
+      if (!toSave.length) return;
+      const data = await post(company, 'filas', { rows: toSave.map(row => ({ id: row.id || null, data: row.data })) });
       if (company !== state.company) return;
       if (data.blocked) {
         say($('#pagosMensaje'), 'Algunas filas no se guardaron porque se están enviando o esperan revisión. Se recargó la hoja.', true);
@@ -241,11 +309,15 @@
         return;
       }
       data.rows.forEach((view, index) => {
-        const row = rows[index];
+        const row = toSave[index];
         const position = state.rows.indexOf(row);
-        if (position >= 0) state.rows[position] = adopt(view, row.key);
+        if (position < 0) return;
+        const fresh = adopt(view, row.key);
+        if (state.dirty.has(row.key)) fresh.data = row.data; // se volvió a editar mientras se guardaba
+        Object.keys(row).forEach(name => delete row[name]);
+        Object.assign(row, fresh);
+        refreshRow(row);
       });
-      renderRows();
       const notice = $('#pagosMensaje');
       if (/Guardando…$/.test(notice.textContent)) say(notice, notice.textContent.replace('Guardando…', 'Quedaron guardadas.'));
     } catch (error) {
@@ -260,47 +332,332 @@
 
   function newRow() {
     state.localSeq += 1;
-    return { key: `local-${state.localSeq}`, id: null, data: { cantidad: '1' }, status: 'borrador', issues: [], ready: false };
+    return { key: `local-${state.localSeq}`, id: null, data: {}, status: 'borrador', issues: [], ready: false };
   }
 
   function addRow() {
     state.rows.push(newRow());
     renderRows();
-    const inputs = $('#pagosHoja tbody').lastElementChild.querySelectorAll('input');
-    if (inputs[0]) inputs[0].focus();
+    select(state.rows.length - 1, 0);
   }
 
-  function onPaste(event, row, columnIndex) {
-    const text = (event.clipboardData || window.clipboardData).getData('text/plain');
-    if (!/[\t\n]/.test(text.replace(/\r?\n$/, ''))) return;
-    event.preventDefault();
-    const lines = text.replace(/\r/g, '').replace(/\n$/, '').split('\n').slice(0, 500);
-    let position = state.rows.indexOf(row);
-    for (const line of lines) {
-      let target = state.rows[position];
-      if (!target || target.status === 'enviando' || target.status === 'revisar') {
-        target = newRow();
-        state.rows.splice(position, 0, target);
-      }
-      line.split('\t').forEach((value, offset) => {
-        const column = COLUMNS[columnIndex + offset];
-        if (column) target.data[column.key] = value.trim();
-      });
-      state.dirty.add(target.key);
+  // ---- selección
+  const bounds = () => ({ r1: Math.min(grid.ar, grid.cr), r2: Math.max(grid.ar, grid.cr), c1: Math.min(grid.ac, grid.cc), c2: Math.max(grid.ac, grid.cc) });
+  const inputAt = (r, c) => { const tr = $('#pagosHoja tbody').children[r]; return tr ? tr.children[c + 1].firstElementChild : null; };
+  const positionOf = input => ({ r: Number(input.closest('tr').dataset.row), c: Number(input.dataset.col) });
+
+  function paint() {
+    const body = $('#pagosHoja tbody');
+    if (!body) return;
+    const { r1, r2, c1, c2 } = bounds();
+    body.querySelectorAll('.hoja__sel, .hoja__activa').forEach(node => node.classList.remove('hoja__sel', 'hoja__activa'));
+    body.querySelectorAll('.hoja__num--sel').forEach(node => node.classList.remove('hoja__num--sel'));
+    for (let r = r1; r <= r2; r += 1) {
+      const tr = body.children[r];
+      if (!tr) continue;
+      tr.firstElementChild.classList.add('hoja__num--sel');
+      for (let c = c1; c <= c2; c += 1) if (tr.children[c + 1]) tr.children[c + 1].classList.add('hoja__sel');
+    }
+    const active = body.children[grid.ar] && body.children[grid.ar].children[grid.ac + 1];
+    if (active) active.classList.add('hoja__activa');
+    document.querySelectorAll('#pagosHoja thead .hoja__letra').forEach(th => {
+      const c = Number(th.dataset.col);
+      th.classList.toggle('hoja__letra--sel', th.dataset.col !== undefined && c >= c1 && c <= c2);
+    });
+    $('#pagosHoja').classList.toggle('hoja--editando', Boolean(grid.editing));
+  }
+
+  function select(r, c, extend = false) {
+    r = Math.max(0, Math.min(r, state.rows.length - 1));
+    c = Math.max(0, Math.min(c, COLUMNS.length - 1));
+    grid.cr = r; grid.cc = c;
+    if (!extend) { grid.ar = r; grid.ac = c; }
+    grid.editing = null;
+    const input = inputAt(grid.ar, grid.ac);
+    if (input && document.activeElement !== input) input.focus({ preventScroll: true });
+    const target = inputAt(r, c);
+    if (target) target.closest('td').scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (input) { const end = input.value.length; try { input.setSelectionRange(end, end); } catch { /* */ } }
+    paint();
+  }
+
+  function startEdit(input, mode) {
+    grid.editing = mode;
+    grid.original = input.value;
+    paint();
+  }
+
+  function commit(input) {
+    const { r, c } = positionOf(input);
+    const row = state.rows[r];
+    const value = input.value.trim();
+    if (row && !locked(row) && (row.data[COLUMNS[c].key] || '') !== value) setCells([{ row, key: COLUMNS[c].key, value }]);
+    grid.editing = null;
+  }
+
+  // ---- cambios con deshacer
+  function setCells(changes, record = true) {
+    const batch = [];
+    const touched = new Set();
+    for (const { row, key, value } of changes) {
+      if (!row || locked(row)) continue;
+      const before = row.data[key] || '';
+      const after = String(value ?? '').trim();
+      if (before === after) continue;
+      row.data[key] = after;
+      batch.push({ key: row.key, col: key, before, after });
+      touched.add(row);
+    }
+    if (!batch.length) return 0;
+    if (record) { grid.undo.push(batch); if (grid.undo.length > 100) grid.undo.shift(); grid.redo = []; }
+    const grew = ensureRows();
+    touched.forEach(row => { state.dirty.add(row.key); if (!grew) refreshRow(row); });
+    if (grew) renderRows();
+    clearTimeout(state.saveTimer);
+    state.saveTimer = setTimeout(flush, 350);
+    renderSummary();
+    return batch.length;
+  }
+
+  function undo(redo = false) {
+    const batch = (redo ? grid.redo : grid.undo).pop();
+    if (!batch) return;
+    const changes = batch.map(item => ({ row: state.rows.find(row => row.key === item.key), key: item.col, value: redo ? item.after : item.before }));
+    setCells(changes, false);
+    (redo ? grid.undo : grid.redo).push(batch);
+  }
+
+  function rangeCells({ r1, r2, c1, c2 }) {
+    const cells = [];
+    for (let r = r1; r <= r2; r += 1) for (let c = c1; c <= c2; c += 1) cells.push({ row: state.rows[r], key: COLUMNS[c].key });
+    return cells;
+  }
+  const clearRange = () => setCells(rangeCells(bounds()).map(cell => ({ ...cell, value: '' })));
+
+  function rangeText() {
+    const { r1, r2, c1, c2 } = bounds();
+    const lines = [];
+    for (let r = r1; r <= r2; r += 1) {
+      const cells = [];
+      for (let c = c1; c <= c2; c += 1) cells.push(String((state.rows[r].data[COLUMNS[c].key]) || '').replace(/[\t\r\n]+/g, ' '));
+      lines.push(cells.join('\t'));
+    }
+    return lines.join('\r\n');
+  }
+
+  function parseClipboard(text) {
+    return text.replace(/\r\n?/g, '\n').replace(/\n$/, '').split('\n').slice(0, 500)
+      .map(line => line.split('\t').map(value => value.replace(/^"(.*)"$/s, '$1').replace(/""/g, '"')));
+  }
+
+  // Escribe una matriz desde la celda (r, c); crea filas si hace falta y salta las bloqueadas.
+  function writeMatrix(matrix, r, c) {
+    const changes = [];
+    let position = r;
+    for (const values of matrix) {
+      while (state.rows[position] && locked(state.rows[position])) position += 1;
+      if (!state.rows[position]) state.rows.push(newRow());
+      values.forEach((value, offset) => { const column = COLUMNS[c + offset]; if (column) changes.push({ row: state.rows[position], key: column.key, value }); });
       position += 1;
     }
     renderRows();
-    say($('#pagosMensaje'), `Se pegaron ${lines.length} ${lines.length === 1 ? 'fila' : 'filas'}. Guardando…`);
-    flush();
+    const count = setCells(changes);
+    select(r, c);
+    grid.cr = Math.min(state.rows.length - 1, position - 1);
+    grid.cc = Math.min(COLUMNS.length - 1, c + Math.max(...matrix.map(values => values.length)) - 1);
+    paint();
+    return count;
   }
 
-  function onKey(event, rowIndex, columnIndex) {
-    const moves = { Enter: [1, 0], ArrowDown: [1, 0], ArrowUp: [-1, 0] };
-    const move = moves[event.key];
-    if (!move || event.altKey || (event.key !== 'Enter' && event.target.list && event.target.value)) return;
-    const target = $('#pagosHoja tbody').children[rowIndex + move[0]];
-    const input = target && target.querySelector(`input[data-column="${columnIndex + move[1]}"]`);
-    if (input) { event.preventDefault(); input.focus(); }
+  function onPaste(event) {
+    const input = event.target;
+    if (!input.classList || !input.classList.contains('hoja__input')) return;
+    const text = (event.clipboardData || window.clipboardData).getData('text/plain');
+    const matrix = parseClipboard(text);
+    const single = matrix.length === 1 && matrix[0].length === 1;
+    if (grid.editing && single) return; // dentro de una celda en edición se pega como texto
+    event.preventDefault();
+    const { r1, r2, c1, c2 } = bounds();
+    if (single && (r2 > r1 || c2 > c1)) {
+      setCells(rangeCells({ r1, r2, c1, c2 }).map(cell => ({ ...cell, value: matrix[0][0] })));
+      return;
+    }
+    writeMatrix(matrix, r1, c1);
+    if (matrix.length > 1) say($('#pagosMensaje'), `Se pegaron ${matrix.length} filas. Guardando…`);
+  }
+
+  function onCopy(event, cut) {
+    const input = event.target;
+    if (!input.classList || !input.classList.contains('hoja__input')) return;
+    if (grid.editing && input.selectionStart !== input.selectionEnd) return; // copia el texto marcado dentro de la celda
+    event.preventDefault();
+    event.clipboardData.setData('text/plain', rangeText());
+    if (cut) clearRange();
+  }
+
+  function lastInDirection(r, c, dr, dc) {
+    const filled = (rr, cc) => Boolean(String(state.rows[rr]?.data[COLUMNS[cc]?.key] || '').trim());
+    if (dr) { let target = dr > 0 ? state.rows.length - 1 : 0; for (let rr = r + dr; rr >= 0 && rr < state.rows.length; rr += dr) { if (!filled(rr, c)) { target = filled(r + dr, c) ? rr - dr : rr; break; } } return [target, c]; }
+    let target = dc > 0 ? COLUMNS.length - 1 : 0; for (let cc = c + dc; cc >= 0 && cc < COLUMNS.length; cc += dc) { if (!filled(r, cc)) { target = filled(r, c + dc) ? cc - dc : cc; break; } } return [r, target];
+  }
+
+  function onKey(event) {
+    const input = event.target;
+    if (!input.classList || !input.classList.contains('hoja__input')) return;
+    const { r, c } = positionOf(input);
+    const ctrl = event.ctrlKey || event.metaKey;
+    const key = event.key;
+    const row = state.rows[r];
+    const move = (dr, dc, extend = false) => {
+      const nr = (extend ? grid.cr : grid.ar) + dr;
+      if (nr >= state.rows.length && !extend) { state.rows.push(newRow()); renderRows(); }
+      select(nr, (extend ? grid.cc : grid.ac) + dc, extend);
+    };
+    if (event.isComposing) return;
+    if (grid.editing) {
+      const suggestions = input.list && input.value && (key === 'ArrowDown' || key === 'ArrowUp');
+      if (key === 'Escape') { event.preventDefault(); input.value = grid.original; grid.editing = null; paint(); return; }
+      if (key === 'Enter' || key === 'Tab') {
+        event.preventDefault(); commit(input);
+        if (key === 'Tab') move(0, event.shiftKey ? -1 : 1); else move(event.shiftKey ? -1 : 1, 0);
+        return;
+      }
+      if (suggestions) return; // deja abrir la lista de sugerencias
+      if (grid.editing === 'enter' && key.startsWith('Arrow')) {
+        event.preventDefault(); commit(input);
+        move(key === 'ArrowDown' ? 1 : key === 'ArrowUp' ? -1 : 0, key === 'ArrowRight' ? 1 : key === 'ArrowLeft' ? -1 : 0);
+        return;
+      }
+      if (grid.editing === 'edit' && (key === 'ArrowDown' || key === 'ArrowUp')) {
+        event.preventDefault(); commit(input); move(key === 'ArrowDown' ? 1 : -1, 0);
+      }
+      return;
+    }
+    // Modo de navegación (como Excel antes de escribir).
+    if (ctrl && !event.altKey) {
+      const lower = key.toLowerCase();
+      if (lower === 'z') { event.preventDefault(); undo(event.shiftKey); }
+      else if (lower === 'y') { event.preventDefault(); undo(true); }
+      else if (lower === 'a') { event.preventDefault(); grid.ar = 0; grid.ac = 0; select(0, 0); grid.cr = state.rows.length - 1; grid.cc = COLUMNS.length - 1; paint(); }
+      else if (lower === 'd') {
+        event.preventDefault();
+        const { r1, r2, c1, c2 } = bounds();
+        if (r2 > r1) setCells(rangeCells({ r1: r1 + 1, r2, c1, c2 }).map(cell => ({ ...cell, value: state.rows[r1].data[cell.key] || '' })));
+      }
+      else if (key.startsWith('Arrow')) {
+        event.preventDefault();
+        const [nr, nc] = lastInDirection(event.shiftKey ? grid.cr : grid.ar, event.shiftKey ? grid.cc : grid.ac,
+          key === 'ArrowDown' ? 1 : key === 'ArrowUp' ? -1 : 0, key === 'ArrowRight' ? 1 : key === 'ArrowLeft' ? -1 : 0);
+        select(nr, nc, event.shiftKey);
+      }
+      else if (key === 'Home') { event.preventDefault(); select(0, 0, event.shiftKey); }
+      else if (key === 'End') { event.preventDefault(); select(Math.max(0, state.rows.filter(hasData).length - 1), COLUMNS.length - 1, event.shiftKey); }
+      return; // Ctrl+C, Ctrl+X y Ctrl+V llegan como eventos copy, cut y paste
+    }
+    const arrows = { ArrowDown: [1, 0], ArrowUp: [-1, 0], ArrowRight: [0, 1], ArrowLeft: [0, -1] };
+    if (arrows[key]) { event.preventDefault(); move(...arrows[key], event.shiftKey); return; }
+    if (key === 'Enter') { event.preventDefault(); move(event.shiftKey ? -1 : 1, 0); return; }
+    if (key === 'Tab') { event.preventDefault(); move(0, event.shiftKey ? -1 : 1); return; }
+    if (key === 'Home') { event.preventDefault(); select(grid.ar, 0, event.shiftKey); return; }
+    if (key === 'End') { event.preventDefault(); select(grid.ar, COLUMNS.length - 1, event.shiftKey); return; }
+    if (key === 'Delete') { event.preventDefault(); clearRange(); return; }
+    if (locked(row)) { if (key.length === 1 || key === 'Backspace' || key === 'F2') event.preventDefault(); return; }
+    if (key === 'F2') { event.preventDefault(); startEdit(input, 'edit'); const end = input.value.length; input.setSelectionRange(end, end); return; }
+    if (key === 'Backspace') { event.preventDefault(); input.value = ''; startEdit(input, 'enter'); grid.original = row.data[COLUMNS[c].key] || ''; return; }
+    if (key.length === 1 && !event.altKey) { input.value = ''; startEdit(input, 'enter'); grid.original = row.data[COLUMNS[c].key] || ''; }
+  }
+
+  function bindGrid() {
+    const table = $('#pagosHoja');
+    const body = table.tBodies[0];
+    body.addEventListener('keydown', onKey);
+    body.addEventListener('paste', onPaste);
+    body.addEventListener('copy', event => onCopy(event, false));
+    body.addEventListener('cut', event => onCopy(event, true));
+    body.addEventListener('change', event => { if (event.target.classList.contains('hoja__input')) commit(event.target); });
+    body.addEventListener('mousedown', event => {
+      const input = event.target.closest('td') && event.target.closest('td').querySelector('.hoja__input');
+      if (!input || event.button !== 0 || event.target.closest('button')) return;
+      const { r, c } = positionOf(input);
+      if (grid.editing && r === grid.ar && c === grid.ac) return; // clic dentro de la celda que se edita
+      if (grid.editing && document.activeElement && document.activeElement.classList.contains('hoja__input')) commit(document.activeElement);
+      if (event.shiftKey) { event.preventDefault(); select(r, c, true); return; }
+      grid.dragging = true;
+      select(r, c);
+      if (event.target !== input) { event.preventDefault(); input.focus({ preventScroll: true }); }
+    });
+    body.addEventListener('mouseover', event => {
+      if (!grid.dragging) return;
+      const td = event.target.closest('td[data-col]');
+      if (!td) return;
+      const r = Number(td.parentElement.dataset.row), c = Number(td.dataset.col);
+      if (r === grid.cr && c === grid.cc) return;
+      window.getSelection().removeAllRanges();
+      select(r, c, true);
+    });
+    document.addEventListener('mouseup', () => { grid.dragging = false; });
+    body.addEventListener('dblclick', event => {
+      const input = event.target.closest('.hoja__input');
+      if (!input || state.rows[positionOf(input).r] && locked(state.rows[positionOf(input).r])) return;
+      startEdit(input, 'edit');
+    });
+    body.addEventListener('focusin', event => {
+      const input = event.target;
+      if (!input.classList.contains('hoja__input')) return;
+      const { r, c } = positionOf(input);
+      if (r !== grid.ar || c !== grid.ac) { grid.ar = grid.cr = r; grid.ac = grid.cc = c; grid.editing = null; paint(); }
+    });
+    body.addEventListener('focusout', event => {
+      if (!body.contains(event.relatedTarget)) { if (grid.editing && event.target.classList.contains('hoja__input')) commit(event.target); grid.editing = null; paint(); }
+    });
+  }
+
+  // ---- importar un Excel de contabilidad
+  function readFile(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
+      reader.onerror = () => reject(new Error('No se pudo leer el archivo'));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function importFile(file) {
+    const notice = $('#pagosMensaje');
+    if (!file) return;
+    if (file.size > 2_000_000) { say(notice, 'El archivo supera 2 MB. Divídelo en partes más pequeñas.', true); return; }
+    const button = $('#pagosImportarExcel');
+    button.disabled = true;
+    say(notice, `Leyendo «${file.name}»…`);
+    try {
+      const data = await post(state.company, 'filas/importar', { name: file.name, content: await readFile(file) });
+      let start = state.rows.length;
+      while (start > 0 && !hasData(state.rows[start - 1])) start -= 1;
+      writeMatrix(data.rows.map(row => COLUMNS.map(column => row[column.key] || '')), start, 0);
+      const missing = data.missing.length ? ` El archivo no trae estas columnas: ${data.missing.join(', ')}.` : '';
+      const order = data.headers ? '' : ' No tenía encabezados: se tomaron las columnas en el orden de la hoja.';
+      say(notice, `Se importaron ${data.rows.length} ${data.rows.length === 1 ? 'pago' : 'pagos'} de «${file.name}». Revisa los avisos antes de enviar.${missing}${order} Guardando…`, Boolean(missing));
+    } catch (error) {
+      say(notice, `No se pudo importar: ${error.message}`, true);
+    } finally {
+      button.disabled = false;
+      $('#pagosArchivo').value = '';
+    }
+  }
+
+  async function downloadTemplate() {
+    try {
+      const data = await api(state.company, 'plantilla');
+      const bytes = Uint8Array.from(atob(data.content), char => char.charCodeAt(0));
+      const url = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+      const link = el('a', { href: url, download: data.name });
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+    } catch (error) {
+      say($('#pagosMensaje'), `No se pudo descargar la plantilla: ${error.message}`, true);
+    }
   }
 
   function confirmRemove(button, row) {
@@ -462,30 +819,59 @@
     }
   }
 
+  // Cada empresa tiene su propia carga de contactos: el aviso y el botón solo muestran la de la empresa abierta.
+  const catalogJobs = {};
+
+  function showCatalogJob() {
+    const job = catalogJobs[state.company];
+    const button = $('#pagosAlegraBoton');
+    button.disabled = Boolean(job && job.running);
+    if (!job) return;
+    const base = job.base ? job.base + ' ' : '';
+    if (job.running) say($('#pagosMensaje'), job.total ? `${base}Trayendo contactos de Alegra: ${job.done || 0} de ${job.total}…` : `${base}Trayendo contactos de Alegra…`);
+    else if (job.shown === false) {
+      job.shown = true;
+      say($('#pagosMensaje'), job.error ? `${base}${job.error}` : `${base}${job.count} contactos. Las listas ya están actualizadas.`, Boolean(job.error));
+    }
+  }
+
+  function watchCatalog(company, base = '') {
+    const current = catalogJobs[company];
+    if (current && current.polling) return;
+    catalogJobs[company] = { base, running: true, polling: true };
+    showCatalogJob();
+    const tick = async () => {
+      let job;
+      try {
+        ({ job } = await api(company, 'catalogos/estado'));
+      } catch (error) {
+        setTimeout(tick, 4000);
+        return;
+      }
+      Object.assign(catalogJobs[company], job);
+      if (job.running) {
+        if (company === state.company) showCatalogJob();
+        setTimeout(tick, 2000);
+        return;
+      }
+      Object.assign(catalogJobs[company], { running: false, polling: false, shown: false });
+      await loadCatalogs(company, true);
+      if (company === state.company) {
+        state.rows = state.rows.filter(row => !row.id);
+        await loadRows();
+        showCatalogJob();
+      }
+    };
+    tick();
+  }
+
   async function importAlegra(button) {
     button.disabled = true;
     const company = state.company;
     try {
       const { counts } = await post(company, 'catalogos/alegra');
       await loadCatalogs(company, true);
-      const base = `Desde Alegra: ${counts.cuenta_bancaria} cuentas bancarias, ${counts.concepto} conceptos y ${counts.centro_costos} centros de costos.`;
-      say($('#pagosMensaje'), `${base} Trayendo contactos…`);
-      const tick = async () => {
-        const { job } = await api(company, 'catalogos/estado');
-        if (job.running) {
-          say($('#pagosMensaje'), `${base} Trayendo contactos: ${job.done} de ${job.total || '…'}…`);
-          setTimeout(tick, 2000);
-          return;
-        }
-        button.disabled = false;
-        await loadCatalogs(company, true);
-        if (company === state.company) {
-          state.rows = state.rows.filter(row => !row.id);
-          await loadRows();
-        }
-        say($('#pagosMensaje'), job.error ? `${base} ${job.error}` : `${base} ${job.count} contactos. Las listas ya están actualizadas.`, Boolean(job.error));
-      };
-      tick();
+      watchCatalog(company, `Desde Alegra: ${counts.cuenta_bancaria} cuentas bancarias, ${counts.concepto} conceptos y ${counts.centro_costos} centros de costos.`);
     } catch (error) {
       button.disabled = false;
       say($('#pagosMensaje'), error.message, true);
@@ -643,6 +1029,10 @@
   const years = $('#informeAnio');
   for (let year = new Date().getFullYear(); year >= 2024; year -= 1) years.append(el('option', { value: String(year), text: String(year) }));
   $('#pagosAgregarFila').addEventListener('click', addRow);
+  $('#pagosImportarExcel').addEventListener('click', () => $('#pagosArchivo').click());
+  $('#pagosArchivo').addEventListener('change', event => importFile(event.target.files[0]));
+  $('#pagosPlantilla').addEventListener('click', downloadTemplate);
+  bindGrid();
   $('#pagosEnviarBoton').addEventListener('click', openSend);
   $('#pagosEnviarCancelar').addEventListener('click', () => $('#pagosEnviarDialog').close());
   $('#pagosEnviarConfirmar').addEventListener('click', confirmSend);
