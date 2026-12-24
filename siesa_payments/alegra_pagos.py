@@ -743,10 +743,11 @@ class AlegraPagos:
             table = hoja_excel.read_table(filename, content)
         except hoja_excel.ArchivoError as error:
             raise PagosError(str(error)) from error
-        labels = {self._header_key(label): field for field, label in FIELDS}
-        labels.update({self._header_key(field): field for field in FIELD_KEYS})
+        # Los nombres de la hoja mandan: «Tipo» es el tipo de contacto, no el «Tipo de transacción».
+        labels = {self._header_key(field): field for field in FIELD_KEYS}
         labels.update({"tipo transaccion": "tipo", "metodo": "metodo", "municipio": "municipio",
                        "responsabilidad tributaria": "responsabilidad", "tipo de persona": "tipo_persona"})
+        labels.update({self._header_key(label): field for field, label in FIELDS})
         header_at, mapping = None, {}
         for position, row in enumerate(table[:10]):
             found = {index: labels[self._header_key(hoja_excel.cell_text(cell))] for index, cell in enumerate(row)
