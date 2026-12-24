@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.5 - 2026-12-24
+
+- «Subir pagos» funciona como Excel: columnas con letras y filas numeradas, alto fijo (lo que se escribe no agranda la celda) y el «Estado» en una sola línea con el detalle al pasar el mouse.
+- Selección con el mouse o con Shift + flechas; Ctrl+C, Ctrl+X y Ctrl+V (también desde y hacia Excel), Supr, Ctrl+Z / Ctrl+Y, Ctrl+A, Ctrl+D, F2 o doble clic para editar, Enter baja y Tab avanza. Escribir sobre una celda reemplaza su contenido.
+- La hoja abre siempre con 25 filas y agrega más al llenar la última.
+- «Importar Excel» (.xlsx o .csv) carga los pagos en la hoja para revisarlos antes de enviar; «Descargar plantilla» trae las columnas en orden. Se puede seguir digitando a mano.
+- Una fila guardada que se deja vacía se elimina sola.
+
+- El aviso y el botón «Actualizar catálogos desde Alegra» son independientes por empresa: la carga de contactos de una empresa ya no bloquea ni tapa la de otra.
+- Al abrir o recargar «Subir pagos» se ve el avance de la carga de contactos de esa empresa si sigue corriendo.
+- «Actualizar catálogos desde Alegra» también trae los municipios de la pestaña «ID» de la hoja, que no están en la API de Alegra.
+
 ## 0.6.4 - 2026-12-23
 
 - Con conexión real, las cuentas contables (conceptos), las cuentas bancarias y los centros de costos se traen solos de Alegra al abrir «Subir pagos», como máximo cada 10 minutos. Así una cuenta creada en Alegra aparece sola en la lista. Solo se escribe y se audita cuando algo cambia.

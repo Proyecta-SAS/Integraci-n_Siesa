@@ -19,30 +19,41 @@
 .app-ui .pagos-acciones{display:flex;flex-wrap:wrap;gap:8px}
 .app-ui .pagos-acciones [hidden]{display:none}
 .app-ui .pagos-progreso{display:flex;align-items:center;gap:14px;margin-bottom:14px;font-size:.85rem}.app-ui .pagos-progreso progress{flex:1;height:10px;accent-color:var(--azul)}
-.app-ui .pagos-ayuda{margin-top:12px}
+.app-ui .pagos-ayuda{margin-top:14px}
 .app-ui #pagosMensaje[hidden]{display:none}
 
 /* Hoja tipo Sheets */
-.app-ui .hoja-wrap{overflow:auto;max-height:calc(100vh - 330px);min-height:240px;border:1px solid var(--borde);border-radius:var(--r-lg);background:var(--surface);box-shadow:var(--s1)}
-.app-ui .hoja{border-collapse:separate;border-spacing:0;font-size:.8rem;width:max-content;min-width:100%}
-.app-ui .hoja th{position:sticky;top:0;z-index:2;background:var(--surface-2);color:var(--txt-2);font-weight:600;text-align:left;padding:7px 8px;border-bottom:1px solid var(--borde-md);border-right:1px solid var(--borde);white-space:nowrap}
-.app-ui .hoja .hoja__grupos th{top:0;text-transform:uppercase;letter-spacing:.04em;font-size:.68rem}
-.app-ui .hoja thead tr:nth-child(2) th{top:29px}
+.app-ui .hoja-wrap{overflow:auto;max-height:calc(100vh - 300px);min-height:300px;margin-top:22px;border:1px solid var(--borde-md);border-radius:6px;background:var(--surface);box-shadow:var(--s1)}
+.app-ui .hoja{table-layout:fixed;border-collapse:separate;border-spacing:0;font-size:.8rem;user-select:none}
+.app-ui .hoja th{position:sticky;z-index:2;background:var(--surface-2);color:var(--txt-2);font-weight:600;text-align:left;padding:0 10px;border-bottom:1px solid var(--borde-md);border-right:1px solid var(--borde-md);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.app-ui .hoja .hoja__letras th{top:0;height:22px;text-align:center;font-weight:500;font-size:.72rem;color:var(--txt-3);background:color-mix(in srgb,var(--surface-2) 88%,var(--txt-3))}
+.app-ui .hoja .hoja__grupos th{top:22px;height:26px;text-transform:uppercase;letter-spacing:.04em;font-size:.66rem}
+.app-ui .hoja .hoja__nombres th{top:48px;height:30px}
+.app-ui .hoja th.hoja__letra--sel{background:color-mix(in srgb,#217346 24%,var(--surface-2));color:color-mix(in srgb,#217346 75%,var(--txt-1));border-bottom:2px solid #217346}
 .app-ui .hoja th.hoja__nuevo{background:color-mix(in srgb,var(--warn-bg) 70%,var(--surface-2))}
-.app-ui .hoja td{padding:0;border-bottom:1px solid var(--borde);border-right:1px solid var(--borde);vertical-align:top;background:var(--surface)}
-.app-ui .hoja .hoja__num{position:sticky;left:0;z-index:1;min-width:38px;text-align:center;color:var(--txt-3);background:var(--surface-2);padding:7px 4px}
-.app-ui .hoja thead .hoja__num{z-index:3}
-.app-ui .hoja__input{width:100%;min-height:32px;padding:6px 8px;border:0;border-radius:0;background:transparent;color:var(--txt-1);font:inherit}
-.app-ui .hoja__input:focus{outline:2px solid var(--azul);outline-offset:-2px;background:var(--azul-lt)}
+.app-ui .hoja td{height:30px;padding:0;border-bottom:1px solid var(--borde);border-right:1px solid var(--borde);vertical-align:middle;background:var(--surface);overflow:hidden}
+.app-ui .hoja .hoja__num{position:sticky;left:0;z-index:1;width:46px;text-align:center;color:var(--txt-3);background:var(--surface-2);padding:0 4px;font-size:.72rem;border-right:1px solid var(--borde-md)}
+.app-ui .hoja td.hoja__num--sel{background:color-mix(in srgb,#217346 24%,var(--surface-2));color:color-mix(in srgb,#217346 75%,var(--txt-1));font-weight:600}
+.app-ui .hoja thead .hoja__num{z-index:3;top:0}
+.app-ui .hoja__input{display:block;width:100%;height:29px;padding:0 10px;border:0;border-radius:0;background:transparent;color:var(--txt-1);font:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:cell;outline:0}
+.app-ui .hoja:not(.hoja--editando) .hoja__input{caret-color:transparent}
+.app-ui .hoja--editando .hoja__activa .hoja__input{cursor:text;text-overflow:clip}
+.app-ui .hoja__input::placeholder{color:color-mix(in srgb,var(--txt-3) 70%,transparent)}
 .app-ui .hoja__input--num{text-align:right;font-variant-numeric:tabular-nums}
-.app-ui .hoja__input:disabled{color:var(--txt-3)}
+.app-ui .hoja__input[readonly]{color:var(--txt-3)}
+.app-ui .hoja td.hoja__sel{background:color-mix(in srgb,#217346 13%,var(--surface))}
+.app-ui .hoja td.hoja__activa{background:var(--surface);box-shadow:inset 0 0 0 2px #217346}
+.app-ui .hoja--editando td.hoja__activa{box-shadow:inset 0 0 0 2px #217346,inset 0 0 0 3px var(--surface)}
 .app-ui .hoja td.hoja__nuevo--apagado{background:var(--surface-2)}.app-ui .hoja td.hoja__nuevo--apagado .hoja__input{color:var(--txt-3)}
-.app-ui .hoja .hoja__estado{min-width:230px;max-width:320px;padding:6px 8px;white-space:normal}
-.app-ui .hoja__estado-caja{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
-.app-ui .hoja td.hoja__estado small{color:var(--txt-2);font-size:.72rem;line-height:1.35}
-.app-ui .hoja .hoja__acciones{min-width:44px;text-align:center;padding:3px}
-.app-ui .hoja__borrar{width:auto;min-width:28px;height:28px;padding:0 6px;font-size:1rem;color:var(--txt-3)}
-.app-ui .hoja__borrar--confirmar{font-size:.72rem;color:var(--danger);background:var(--dan-bg)}
+.app-ui .hoja td.hoja__nuevo--apagado.hoja__sel{background:color-mix(in srgb,#217346 13%,var(--surface))}
+.app-ui .hoja .hoja__estado{width:260px;padding:0 10px;white-space:nowrap}
+.app-ui .hoja__estado-caja{display:flex;align-items:center;gap:6px;overflow:hidden}
+.app-ui .hoja__estado-caja .pildora{flex:none;padding:1px 8px;font-size:.7rem}
+.app-ui .hoja td.hoja__estado small{color:var(--txt-2);font-size:.72rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.app-ui .hoja__estado-caja .boton--sm{flex:none;padding:2px 8px;min-height:0}
+.app-ui .hoja .hoja__acciones{width:48px;text-align:center;padding:0 3px}
+.app-ui .hoja__borrar{width:auto;min-width:26px;height:24px;padding:0 6px;font-size:1rem;color:var(--txt-3)}
+.app-ui .hoja__borrar--confirmar{font-size:.7rem;color:var(--danger);background:var(--dan-bg)}
 .app-ui .hoja__fila--lista td:first-child{box-shadow:inset 3px 0 0 var(--ok)}
 .app-ui .hoja__fila--error td:first-child{box-shadow:inset 3px 0 0 var(--danger)}
 .app-ui .hoja__fila--revisar td:first-child{box-shadow:inset 3px 0 0 var(--warn)}
