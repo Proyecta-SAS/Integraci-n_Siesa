@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.3 - 2026-12-28
+
+- «Filas por corregir» muestra cada aviso como un ítem; al hacer clic lleva a la celda que hay que corregir.
+
 ## 0.7.2 - 2026-12-28
 
 - Se quita «Resumen» del menú de Siesa; al iniciar sesión se entra a Inicio y la tarjeta de Siesa abre «Subir pagos».
