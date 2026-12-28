@@ -150,3 +150,17 @@
 .app-ui .hoja-filtro__op[hidden]{display:none}.app-ui .hoja-filtro__op:hover{background:var(--surface-2)}
 .app-ui .hoja-filtro__op span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.app-ui .hoja-filtro__op small{color:var(--txt-3)}
 .app-ui .hoja-filtro__op input{accent-color:#217346}
+/* Barra de envío, abajo de la hoja */
+.app-ui .pagos-envio{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px 24px;margin-top:16px;padding:18px 22px;border-left:4px solid var(--borde-md)}
+.app-ui .pagos-envio[hidden]{display:none}
+.app-ui .pagos-envio--lista{border-left-color:#217346;background:color-mix(in srgb,#217346 5%,var(--surface))}
+.app-ui .pagos-envio__resumen{display:flex;flex-direction:column;gap:4px;min-width:0}
+.app-ui .pagos-envio__resumen strong{font-size:1rem}
+.app-ui .pagos-envio__resumen span{font-size:.84rem;color:var(--txt-2)}
+.app-ui .pagos-envio__boton{gap:10px;min-width:240px;padding:13px 26px;font-size:.95rem;border-radius:var(--r-md)}
+.app-ui .pagos-envio__boton .icono{width:19px;height:19px}
+.app-ui .pagos-envio__boton:disabled{opacity:.55;cursor:not-allowed;filter:grayscale(.4)}
+.app-ui .pagos-envio--lista .pagos-envio__boton{box-shadow:0 6px 18px color-mix(in srgb,var(--rojo) 30%,transparent)}
+/* Empresa desactivada temporalmente en el menú lateral */
+.app-ui .alegra-grupo--desactivada .alegra-grupo__boton{opacity:.55}
+.app-ui .alegra-grupo--desactivada .grupo-lateral__chevron{display:none}

@@ -244,7 +244,16 @@
     const send = $('#pagosEnviarBoton');
     const running = Boolean(state.job && state.job.running);
     send.disabled = !state.configured || !ready.length || running || state.saving || state.dirty.size > 0;
-    send.textContent = running ? 'Enviando…' : state.configured ? `Enviar a Alegra (${ready.length}) →` : 'Conexión con Alegra pendiente';
+    $('#pagosEnviarTexto').textContent = running ? 'Enviando…' : !state.configured ? 'Conexión con Alegra pendiente' : ready.length ? `Enviar ${ready.length} ${ready.length === 1 ? 'pago' : 'pagos'} a Alegra` : 'Enviar a Alegra';
+    // Barra de envío (abajo de la hoja): qué se va a enviar y por qué el botón está apagado.
+    const pending = state.rows.filter(row => hasData(row) && !row.ready && row.status !== 'revisar').length;
+    $('#pagosEnvioTitulo').textContent = running ? 'Enviando pagos a Alegra…'
+      : ready.length ? `${ready.length} ${ready.length === 1 ? 'pago listo' : 'pagos listos'} para enviar` : 'Ningún pago listo para enviar';
+    $('#pagosEnvioDetalle').textContent = !state.configured ? (state.reason || 'Falta configurar la conexión con Alegra de esta empresa.')
+      : state.saving || state.dirty.size ? 'Guardando cambios… el botón se activa cuando termine.'
+      : ready.length ? `Ingresos ${money(sum('Ingreso'))} · Egresos ${money(sum('Egreso'))}${pending ? ` · ${pending} ${pending === 1 ? 'fila con avisos no se envía' : 'filas con avisos no se envían'}` : ''}`
+      : pending ? `${pending} ${pending === 1 ? 'fila tiene' : 'filas tienen'} avisos: revisa la columna «Estado».` : 'Llena la hoja: cuando una fila diga «Lista», se puede enviar.';
+    $('#pagosEnvioBarra').classList.toggle('pagos-envio--lista', Boolean(ready.length) && !send.disabled);
   }
 
   function adopt(view, key) {

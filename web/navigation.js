@@ -115,8 +115,23 @@
     button.setAttribute("aria-expanded", String(open));
   }
 
+  // Empresas con la cuenta contable desactivada temporalmente: muestran un aviso en vez de abrirse.
+  const disabledCompanies = new Set(["antiguo"]);
+  const disabledDialog = document.querySelector("#alegraDesactivadaDialog");
+  function showDisabled() {
+    if (disabledDialog && !disabledDialog.open) disabledDialog.showModal();
+  }
+  document.querySelector("#alegraDesactivadaCerrar")?.addEventListener("click", () => disabledDialog.close());
+  for (const groupElement of alegraGroups) {
+    if (disabledCompanies.has(groupElement.dataset.alegraGroup)) {
+      groupElement.classList.add("alegra-grupo--desactivada");
+      groupElement.querySelector(".alegra-grupo__boton").title = "Desactivada temporalmente";
+    }
+  }
+
   for (const groupElement of alegraGroups) {
     groupElement.querySelector(".alegra-grupo__boton").addEventListener("click", () => {
+      if (disabledCompanies.has(groupElement.dataset.alegraGroup)) { showDisabled(); return; }
       if (!mobile.matches && document.body.classList.contains("lateral-colapsado")) {
         document.body.classList.remove("lateral-colapsado");
         updateCollapseLabel();
@@ -132,6 +147,11 @@
     if (["/resultados", "/integracion"].includes(window.location.pathname)) window.history.replaceState({}, "", "/pagos" + window.location.search);
     // El activador Make se retiró: los pagos de Alegra se suben desde cada empresa.
     if (window.location.pathname === "/alegra") window.history.replaceState({}, "", "/inicio");
+    const blocked = window.location.pathname.match(/^\/alegra\/([a-z]+)\//);
+    if (blocked && disabledCompanies.has(blocked[1])) {
+      window.history.replaceState({}, "", "/inicio");
+      showDisabled();
+    }
     const alegraMatch = window.location.pathname.match(/^\/alegra\/(antiguo|lidera|alianza|prosperar)\/(pagos|registrados|informe)$/);
     const route = alegraMatch
       ? { id: `alegra-${alegraMatch[2]}`, company: alegraMatch[1], title: alegraViews[alegraMatch[2]].title, description: alegraViews[alegraMatch[2]].description }
