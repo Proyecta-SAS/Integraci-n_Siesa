@@ -228,7 +228,8 @@ class PagosTests(TestCase):
             'bankAccount': {'id': 3}, 'client': {'id': 1}, 'date': '2026-12-23', 'paymentMethod': 'transfer',
             'observations': 'Registrado desde Avanzar Services', 'anotation': 'Recibo 1', 'type': 'in',
             'categories': [{'id': 6159, 'quantity': 2, 'price': 150000, 'observations': 'Obs'}],
-            'comments': ['sin comentario'], 'costCenter': {'id': 7}}))
+            'costCenter': {'id': 7}}))
+        self.assertNotIn('comments', self.api.calls[0][1])  # solo queda «Registrado desde Avanzar Services»
         self.assertEqual(self.api.calls[1][1]['type'], 'out')
         self.assertEqual(self.pagos.drafts('lidera')['rows'], [])
         registered = self.pagos.registered('lidera', {})

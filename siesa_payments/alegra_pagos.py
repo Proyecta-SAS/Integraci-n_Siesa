@@ -646,8 +646,7 @@ class AlegraPagos:
                 "date": resolved["fecha"], "paymentMethod": resolved["metodo"],
                 "observations": "Registrado desde Avanzar Services", "anotation": row["nota"], "type": resolved["tipo"],
                 "categories": [{"id": int(resolved["concepto"]["id"]), "quantity": number(resolved["cantidad"]),
-                                "price": number(resolved["valor"]), "observations": row["observaciones"]}],
-                "comments": ["sin comentario"]}
+                                "price": number(resolved["valor"]), "observations": row["observaciones"]}]}
         if resolved.get("centro_costos"):
             body["costCenter"] = {"id": int(resolved["centro_costos"]["id"])}
         return body
