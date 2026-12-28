@@ -26,13 +26,14 @@ from .auth import ADMIN, COOKIE, SESSION_SECONDS, can_open, can_send, company_li
 from .database import DatabaseUnavailable
 from .alegra import AlegraError
 from .alegra_pagos import PagosError
+from .siesa_hoja import SiesaHoja
 import re
 from .oidc import STATE_COOKIE, STATE_COOKIE_PATH, LOGIN_SECONDS, AccessDenied, OIDCError, frame_ancestors
 from html import escape
 
 
-ALEGRA_API = re.compile(r"^/api/alegra/(antiguo|lidera|alianza|prosperar)/([a-z/0-9]+)$")
-ALEGRA_PAGE = re.compile(r"^/alegra/(antiguo|lidera|alianza|prosperar)/(pagos|registrados|informe)$")
+ALEGRA_API = re.compile(r"^/api/alegra/(antiguo|lidera|alianza|prosperar|siesa)/([a-z/0-9]+)$")
+ALEGRA_PAGE = re.compile(r"^(/alegra/(antiguo|lidera|alianza|prosperar)/(pagos|registrados|informe)|/siesa/alianza/beta)$")
 # Activadores Make (mientras se migra): clave del activador -> empresa del permiso.
 ACTIVATOR_COMPANY = {"alegra_antiguo": "antiguo", "alegra_lidera": "lidera", "alegra_alianza": "alianza", "alegra_prosperar": "prosperar"}
 SIESA_READ = {"/api/history", "/api/status", "/api/sync/job", "/api/payments", "/api/preflight", "/api/audit"}
@@ -432,15 +433,25 @@ class AppHandler(BaseHTTPRequestHandler):
     def _forbid(self, message="No tienes permiso para esta acción"):
         self._json({"ok": False, "error": message}, status=HTTPStatus.FORBIDDEN)
 
+    def _hoja(self, company):
+        """La hoja de cada empresa Alegra o la de «Subir pagos Beta» de Siesa Alianza («siesa»)."""
+        app = self._app()
+        if company != "siesa":
+            return app.pagos
+        if getattr(app, "siesa_hoja", None) is None:
+            app.siesa_hoja = SiesaHoja(app.db, app.pagos, runtime_factory=lambda send: _runtime_for_request(dry_run=not send))
+        return app.siesa_hoja
+
     def _alegra_get(self, session, company, action, parsed):
         """GET del módulo de pagos Alegra; True si la ruta existe."""
-        pagos = self._app().pagos
+        pagos = self._hoja(company)
         params = {key: values[0] for key, values in parse_qs(parsed.query).items()}
-        if not can_open(session, company):
+        company_access = "siesa_alianza" if company == "siesa" else company
+        if not can_open(session, company_access):
             self._forbid("No tienes acceso a esta empresa")
             return True
         if action == "filas":
-            self._json({"ok": True, **pagos.drafts(company), "can_send": can_send(session, company)})
+            self._json({"ok": True, **pagos.drafts(company), "can_send": can_send(session, company_access)})
         elif action == "catalogos":
             self._json({"ok": True, **pagos.catalogs(company)})
         elif action == "envio":
@@ -456,7 +467,7 @@ class AppHandler(BaseHTTPRequestHandler):
         elif action == "informe":
             self._json({"ok": True, **pagos.report(company, params)})
         elif action == "conexion":
-            if not can_send(session, company):
+            if not can_send(session, company_access):
                 self._forbid()
             else:
                 self._json({"ok": True, **pagos.check_connection(company)})
@@ -465,12 +476,13 @@ class AppHandler(BaseHTTPRequestHandler):
         return True
 
     def _alegra_post(self, session, company, action):
-        pagos, user = self._app().pagos, session["email"]
-        if not can_open(session, company):
+        pagos, user = self._hoja(company), session["email"]
+        company_access = "siesa_alianza" if company == "siesa" else company
+        if not can_open(session, company_access):
             self._forbid("No tienes acceso a esta empresa")
             return True
         sender_only = {"enviar", "catalogos", "catalogos/importar", "catalogos/alegra", "filas/revision"}
-        if action in sender_only and not can_send(session, company):
+        if action in sender_only and not can_send(session, company_access):
             self._forbid("Solo contabilidad o un administrador pueden hacer esto")
             return True
         if action == "enviar":

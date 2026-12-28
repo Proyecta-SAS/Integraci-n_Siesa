@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.0 - 2026-12-28
+
+- Nuevo «Subir pagos Beta» en Siesa Alianza: la misma hoja tipo Excel de Alegra (11 columnas del pago) que valida y envía a Siesa con el proceso del módulo actual; lo cargado queda en «Pagos registrados». El módulo «Subir pagos» de Siesa no cambia.
+- Menú: primero Alegra (Alianza, Lidera, Prosperar, Antiguo) y debajo Siesa (Alianza, Lidera, Prosperar, Antiguo); Siesa Lidera, Prosperar y Antiguo muestran el aviso de desactivada.
+- Hoja más limpia: filas tipo cebra, más espacio, bordes suaves y encabezado sin la fila de letras (el nombre de la columna la selecciona).
+- El estado de cada fila pasa al inicio, junto al número y siempre visible: ✓ lista, ⚠ con avisos, ✕ rechazada, ! por revisar; al pasar el mouse dice qué falta.
+- Nuevo panel «Filas por corregir» debajo de la hoja: cada fila con avisos y lo que le falta; un clic lleva a la fila.
+
 ## 0.6.9 - 2026-12-28
 
 - «Enviar a Alegra» pasa abajo de la hoja, en una barra propia que dice cuántos pagos están listos, los totales de ingresos y egresos, y por qué el botón está apagado.

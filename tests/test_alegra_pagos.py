@@ -473,6 +473,7 @@ class PagosHTTPTests(TestCase):
         self.assertEqual(self.request('POST', '/api/alegra/lidera/catalogos', {'name': 'X', 'id': '1'}, entry)[0], 403)
         self.assertEqual(self.request('GET', '/api/alegra/alianza/filas', session=entry)[0], 403)
         self.assertEqual(self.request('GET', '/api/payments', session=entry)[0], 403)  # Siesa no asignado
+        self.assertEqual(self.request('GET', '/api/alegra/siesa/filas', session=entry)[0], 403)  # Beta de Siesa tampoco
         self.assertEqual(self.request('POST', '/api/alegra/activate', {'tipo': 'alegra_lidera', 'activador': 'ON'}, entry)[0], 403)
         overview = self.request('GET', '/api/alegra/inicio', session=entry)[1]
         self.assertEqual(([item['key'] for item in overview['companies']], overview['siesa']), (['lidera'], False))

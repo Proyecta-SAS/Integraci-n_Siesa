@@ -17,7 +17,7 @@
   const pageTitle = document.querySelector("#pageTitle");
   const pageDescription = document.querySelector("#pageDescription");
   const alegraCards = [...document.querySelectorAll(".alegra-card")];
-  const alegraLabels = { antiguo: "Alegra Antiguo", lidera: "Alegra Lidera", alianza: "Alegra Alianza", prosperar: "Alegra Prosperar" };
+  const alegraLabels = { antiguo: "Alegra Antiguo", lidera: "Alegra Lidera", alianza: "Alegra Alianza", prosperar: "Alegra Prosperar", siesa: "Siesa Alianza" };
   const alegraViews = {
     pagos: { title: "Subir pagos", description: "Digita o pega los pagos como en la hoja y envíalos a Alegra." },
     registrados: { title: "Pagos registrados", description: "Pagos que Alegra confirmó, con quién los digitó y quién los envió." },
@@ -118,8 +118,15 @@
   // Empresas con la cuenta contable desactivada temporalmente: muestran un aviso en vez de abrirse.
   const disabledCompanies = new Set(["antiguo"]);
   const disabledDialog = document.querySelector("#alegraDesactivadaDialog");
-  function showDisabled() {
-    if (disabledDialog && !disabledDialog.open) disabledDialog.showModal();
+  function showDisabled(name = "Alegra Antiguo") {
+    if (!disabledDialog || disabledDialog.open) return;
+    document.querySelector("#alegraDesactivadaTitulo").textContent = `${name} está desactivada`;
+    document.querySelector("#alegraDesactivadaNombre").textContent = name;
+    disabledDialog.showModal();
+  }
+  // Empresas de Siesa que aún no están habilitadas: solo muestran el aviso.
+  for (const button of document.querySelectorAll("[data-desactivada]")) {
+    button.addEventListener("click", () => showDisabled(button.dataset.desactivada));
   }
   document.querySelector("#alegraDesactivadaCerrar")?.addEventListener("click", () => disabledDialog.close());
   for (const groupElement of alegraGroups) {
@@ -153,7 +160,10 @@
       showDisabled();
     }
     const alegraMatch = window.location.pathname.match(/^\/alegra\/(antiguo|lidera|alianza|prosperar)\/(pagos|registrados|informe)$/);
-    const route = alegraMatch
+    const siesaBeta = window.location.pathname === "/siesa/alianza/beta";
+    const route = siesaBeta
+      ? { id: "alegra-pagos", company: "siesa", title: "Subir pagos Beta", description: "Digita o pega los pagos como en Excel y envíalos a Siesa Alianza (versión de prueba)." }
+      : alegraMatch
       ? { id: `alegra-${alegraMatch[2]}`, company: alegraMatch[1], title: alegraViews[alegraMatch[2]].title, description: alegraViews[alegraMatch[2]].description }
       : routes[window.location.pathname] || routes["/inicio"];
     let title = route.title;
@@ -185,10 +195,12 @@
     }
     homeLink.classList.toggle("item-lateral--activo", route.id === "inicio");
     document.querySelector("#envPill").hidden = !siesaPage;
-    if (!siesaPage) { expanded = false; syncGroup(); }
+    const siesaBetaPage = route.company === "siesa";
+    if (siesaBetaPage) { expanded = true; syncGroup(); }
+    else if (!siesaPage) { expanded = false; syncGroup(); }
     if (route.id === "historico") window.dispatchEvent(new Event("siesa:history"));
     home.classList.toggle("item-lateral--activo", route.id === "resumen");
-    groupButton.classList.toggle("item-lateral--activo", siesaPage && route.id !== "resumen");
+    groupButton.classList.toggle("item-lateral--activo", (siesaPage && route.id !== "resumen") || siesaBetaPage);
     for (const link of pageLinks) {
       const current = link.dataset.page === route.id && (route.id === "alegra"
         ? window.location.hash === `#cuenta-${link.dataset.account}`

@@ -164,3 +164,61 @@
 /* Empresa desactivada temporalmente en el menú lateral */
 .app-ui .alegra-grupo--desactivada .alegra-grupo__boton{opacity:.55}
 .app-ui .alegra-grupo--desactivada .grupo-lateral__chevron{display:none}
+/* Estado junto al número de fila (columna pegada a la izquierda) */
+.app-ui .hoja .hoja__num{width:78px;min-width:78px;max-width:78px;padding:0 6px 0 4px;text-align:left}
+.app-ui .hoja td.hoja__num{display:table-cell}
+.app-ui .hoja td.hoja__num .hoja__num-n{display:inline-block;width:30px;text-align:right;margin-right:8px;font-variant-numeric:tabular-nums}
+.app-ui .hoja thead .hoja__esquina{text-align:center;font-size:.64rem;text-transform:uppercase;letter-spacing:.05em;color:var(--txt-3)}
+.app-ui .hoja__ico{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;vertical-align:middle}
+.app-ui .hoja__ico svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.app-ui .hoja__ico--ok{background:#dcfce7;color:#15803d}
+.app-ui .hoja__ico--aviso{background:#fef3c7;color:#b45309}
+.app-ui .hoja__ico--error{background:#fee2e2;color:#b91c1c}
+.app-ui .hoja__ico--revisar{background:#ffedd5;color:#c2410c}
+.app-ui .hoja__ico--espera{background:var(--surface);color:var(--txt-3)}
+.app-ui .hoja td.hoja__num{box-shadow:inset 3px 0 0 transparent}
+.app-ui .hoja td.hoja__num--ok{box-shadow:inset 3px 0 0 #22c55e}
+.app-ui .hoja td.hoja__num--aviso{box-shadow:inset 3px 0 0 #f59e0b}
+.app-ui .hoja td.hoja__num--error{box-shadow:inset 3px 0 0 #ef4444}
+.app-ui .hoja td.hoja__num--revisar{box-shadow:inset 3px 0 0 #f97316}
+/* Panel «Filas por corregir» */
+.app-ui .pagos-avisos{margin-top:16px;padding:16px 20px;border-left:4px solid #f59e0b}
+.app-ui .pagos-avisos[hidden]{display:none}
+.app-ui .pagos-avisos__cabeza{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-bottom:10px}
+.app-ui .pagos-avisos__cabeza .icono{width:18px;height:18px;color:#b45309}
+.app-ui .pagos-avisos__cabeza h2{font-size:1rem;margin:0}
+.app-ui .pagos-avisos__ayuda{font-size:.8rem;color:var(--txt-3)}
+.app-ui .pagos-avisos__lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:248px;overflow-y:auto}
+.app-ui .pagos-avisos__item{display:flex;align-items:center;gap:8px}
+.app-ui .pagos-avisos__ir{flex:1;display:grid;grid-template-columns:72px 118px 1fr;align-items:center;gap:12px;min-width:0;padding:8px 12px;border:1px solid var(--borde);border-radius:var(--r-md);background:var(--surface-2);color:var(--txt-1);font:inherit;font-size:.85rem;text-align:left;cursor:pointer}
+.app-ui .pagos-avisos__ir:hover{border-color:var(--borde-md);background:var(--surface)}
+.app-ui .pagos-avisos__item--activa .pagos-avisos__ir{border-color:#217346;box-shadow:0 0 0 1px #217346;background:var(--surface)}
+.app-ui .pagos-avisos__fila{justify-self:start;padding:2px 9px;border-radius:999px;font-weight:700;font-size:.75rem;font-variant-numeric:tabular-nums}
+.app-ui .pagos-avisos__fila--aviso{background:#fef3c7;color:#92400e}
+.app-ui .pagos-avisos__fila--error{background:#fee2e2;color:#991b1b}
+.app-ui .pagos-avisos__fila--revisar{background:#ffedd5;color:#9a3412}
+.app-ui .pagos-avisos__estado{font-weight:600;color:var(--txt-2);white-space:nowrap}
+.app-ui .pagos-avisos__detalle{color:var(--txt-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:720px){.app-ui .pagos-avisos__ir{grid-template-columns:64px 1fr}.app-ui .pagos-avisos__estado{display:none}}
+/* Estética de la hoja: más aire, filas tipo cebra y encabezado limpio */
+.app-ui .hoja{font-size:.86rem}
+.app-ui .hoja td{height:34px;border-bottom-color:color-mix(in srgb,var(--borde) 65%,transparent);border-right-color:color-mix(in srgb,var(--borde) 55%,transparent)}
+.app-ui .hoja__input{height:33px;padding:0 12px}
+.app-ui .hoja :where(tbody tr:nth-child(even)) > td:where(:not(.hoja__num)){background:color-mix(in srgb,var(--surface-2) 55%,var(--surface))}
+.app-ui .hoja :where(tbody tr:hover) > td:where(:not(.hoja__num)){background:color-mix(in srgb,#217346 5%,var(--surface))}
+.app-ui .hoja .hoja__grupos th{top:0;height:30px;padding:0 10px;background:var(--surface);border-bottom:0;text-transform:none;letter-spacing:0;font-size:.72rem}
+.app-ui .hoja__grupo-etiqueta{display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;background:color-mix(in srgb,#217346 12%,var(--surface));color:color-mix(in srgb,#217346 80%,var(--txt-1));font-weight:700;font-size:.68rem;letter-spacing:.06em;text-transform:uppercase}
+.app-ui .hoja__grupo-etiqueta--nuevo{background:color-mix(in srgb,#d97706 14%,var(--surface));color:#92400e;text-transform:none;letter-spacing:0;font-weight:600}
+.app-ui .hoja .hoja__nombres th{top:30px;height:38px;padding:0 12px;background:var(--surface-2);color:var(--txt-1);font-weight:600;font-size:.8rem;border-bottom:2px solid var(--borde-md)}
+.app-ui .hoja .hoja__nombres th.hoja__nuevo{background:color-mix(in srgb,var(--warn-bg) 60%,var(--surface-2))}
+.app-ui .hoja .hoja__nombres th.hoja__letra--sel{background:color-mix(in srgb,#217346 18%,var(--surface-2));color:color-mix(in srgb,#217346 80%,var(--txt-1));border-bottom:2px solid #217346}
+.app-ui .hoja thead .hoja__esquina{background:var(--surface-2);border-bottom:2px solid var(--borde-md)}
+.app-ui .hoja thead .hoja__acciones{background:var(--surface-2);border-bottom:2px solid var(--borde-md)}
+.app-ui .hoja-wrap{border-radius:10px;border-color:var(--borde)}
+/* Menú lateral: etiqueta Beta y empresas Siesa desactivadas */
+.etiqueta-beta{margin-left:auto;padding:1px 7px;border-radius:999px;background:color-mix(in srgb,#7c3aed 14%,transparent);color:#6d28d9;font-size:.62rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.siesa-desactivada{opacity:.55}
+/* Resumen (Filas, Listas, Ingresos, Egresos, Conexión): más separado, con una línea suave entre cada dato */
+.app-ui .pagos-resumen{gap:12px 0}
+.app-ui .pagos-resumen > div{padding:0 30px;border-left:1px solid var(--borde)}
+.app-ui .pagos-resumen > div:first-child{padding-left:0;border-left:0}
