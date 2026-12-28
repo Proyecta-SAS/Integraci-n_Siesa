@@ -93,9 +93,9 @@
 
   // ------------------------------------------------------------- hoja «Subir pagos»
   // Funciona como Excel: celda activa, rango seleccionado, atajos de teclado y portapapeles.
-  const MIN_ROWS = 25;
+  const MIN_ROWS = 50;
   const SAVE_BATCH = 400;
-  const grid = { ar: 0, ac: 0, cr: 0, cc: 0, editing: null, original: '', dragging: false, undo: [], redo: [] };
+  const grid = { ar: 0, ac: 0, cr: 0, cc: 0, editing: null, original: '', dragging: false, fill: null, undo: [], redo: [] };
   const hasData = row => Boolean(row.id) || Object.values(row.data).some(value => String(value || '').trim());
   const locked = row => row.status === 'enviando' || row.status === 'revisar';
   const letter = index => { let text = ''; for (index += 1; index; index = Math.floor((index - 1) / 26)) text = String.fromCharCode(65 + (index - 1) % 26) + text; return text; };
@@ -342,7 +342,7 @@
   }
 
   // ---- selección
-  const bounds = () => ({ r1: Math.min(grid.ar, grid.cr), r2: Math.max(grid.ar, grid.cr), c1: Math.min(grid.ac, grid.cc), c2: Math.max(grid.ac, grid.cc) });
+  const bounds = () => grid.range ? { ...grid.range } : ({ r1: Math.min(grid.ar, grid.cr), r2: Math.max(grid.ar, grid.cr), c1: Math.min(grid.ac, grid.cc), c2: Math.max(grid.ac, grid.cc) });
   const inputAt = (r, c) => { const tr = $('#pagosHoja tbody').children[r]; return tr ? tr.children[c + 1].firstElementChild : null; };
   const positionOf = input => ({ r: Number(input.closest('tr').dataset.row), c: Number(input.dataset.col) });
 
@@ -360,6 +360,16 @@
     }
     const active = body.children[grid.ar] && body.children[grid.ar].children[grid.ac + 1];
     if (active) active.classList.add('hoja__activa');
+    // Controlador de relleno (el cuadrito de la esquina) y la vista previa al arrastrarlo.
+    body.querySelectorAll('.hoja__relleno').forEach(node => node.remove());
+    body.querySelectorAll('.hoja__previa').forEach(node => node.classList.remove('hoja__previa'));
+    const corner = !grid.editing && body.children[r2] && body.children[r2].children[c2 + 1];
+    if (corner) corner.append(el('span', { class: 'hoja__relleno', title: 'Arrastra para rellenar (doble clic: hasta el final)' }));
+    const extra = fillTarget();
+    if (extra) for (let r = extra.r1; r <= extra.r2; r += 1) for (let c = extra.c1; c <= extra.c2; c += 1) {
+      const td = body.children[r] && body.children[r].children[c + 1];
+      if (td) td.classList.add('hoja__previa');
+    }
     document.querySelectorAll('#pagosHoja thead .hoja__letra').forEach(th => {
       const c = Number(th.dataset.col);
       th.classList.toggle('hoja__letra--sel', th.dataset.col !== undefined && c >= c1 && c <= c2);
@@ -367,9 +377,108 @@
     $('#pagosHoja').classList.toggle('hoja--editando', Boolean(grid.editing));
   }
 
+  // Selecciona un rango sin mover el scroll (filas o columnas completas, todo).
+  function selectRange(ar, ac, cr, cc) {
+    grid.ar = ar; grid.ac = ac; grid.cr = cr; grid.cc = cc; grid.editing = null; grid.range = null;
+    const input = inputAt(ar, ac);
+    if (input && document.activeElement !== input) input.focus({ preventScroll: true });
+    paint();
+  }
+  const lastRow = () => state.rows.length - 1;
+  const lastCol = () => COLUMNS.length - 1;
+
+  // ---- controlador de relleno (como arrastrar el cuadrito de Excel)
+  function fillTarget() {
+    if (!grid.fill || !grid.fill.to) return null;
+    const { r1, r2, c1, c2 } = grid.fill.from, { r, c } = grid.fill.to;
+    if (r > r2) return { r1: r2 + 1, r2: r, c1, c2, down: true };
+    if (c > c2) return { r1, r2, c1: c2 + 1, c2: c, down: false };
+    return null;
+  }
+
+  const pad = (number, size) => String(number).padStart(size, '0');
+  function shiftDate(value, days) {
+    let match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    if (match) {
+      const d = new Date(Date.UTC(+match[1], +match[2] - 1, +match[3] + days));
+      return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1, 2)}-${pad(d.getUTCDate(), 2)}`;
+    }
+    match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(value);
+    const d = new Date(Date.UTC(+match[3], +match[2] - 1, +match[1] + days));
+    return `${pad(d.getUTCDate(), 2)}/${pad(d.getUTCMonth() + 1, 2)}/${d.getUTCFullYear()}`;
+  }
+  const dayNumber = value => {
+    let m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    if (m) return Date.UTC(+m[1], +m[2] - 1, +m[3]) / 864e5;
+    m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(value);
+    return m ? Date.UTC(+m[3], +m[2] - 1, +m[1]) / 864e5 : NaN;
+  };
+
+  // Siguientes `count` valores como Excel: fechas avanzan un día, números con 2+ celdas siguen la serie,
+  // un texto que termina en número aumenta («Pago 1» → «Pago 2»); lo demás se repite. Con Ctrl, solo copia.
+  function series(values, count, copy) {
+    const repeat = () => Array.from({ length: count }, (_, k) => values[k % values.length]);
+    if (copy || !values.length || values.some(value => !value)) return repeat();
+    const n = values.length;
+    if (values.every(value => /^-?\d+(\.\d+)?$/.test(value))) {
+      if (n === 1) return repeat();
+      const nums = values.map(Number), step = (nums[n - 1] - nums[0]) / (n - 1);
+      const decimals = Math.max(...values.map(value => (value.split('.')[1] || '').length));
+      return Array.from({ length: count }, (_, k) => (nums[n - 1] + step * (k + 1)).toFixed(decimals));
+    }
+    const days = values.map(dayNumber);
+    if (days.every(value => !Number.isNaN(value))) {
+      const step = n === 1 ? 1 : Math.round((days[n - 1] - days[0]) / (n - 1));
+      return Array.from({ length: count }, (_, k) => shiftDate(values[n - 1], step * (k + 1)));
+    }
+    const parts = values.map(value => /^(.*?)(\d+)$/.exec(value));
+    if (parts.every(Boolean) && parts.every(part => part[1] === parts[0][1])) {
+      const nums = parts.map(part => Number(part[2])), step = n === 1 ? 1 : Math.round((nums[n - 1] - nums[0]) / (n - 1));
+      const width = parts[n - 1][2].length;
+      return Array.from({ length: count }, (_, k) => parts[0][1] + pad(Math.max(0, nums[n - 1] + step * (k + 1)), width));
+    }
+    return repeat();
+  }
+
+  function applyFill(target, copy) {
+    const { r1, r2, c1, c2 } = grid.fill.from;
+    const changes = [];
+    if (target.down) {
+      for (let c = c1; c <= c2; c += 1) {
+        const values = [];
+        for (let r = r1; r <= r2; r += 1) values.push(state.rows[r].data[COLUMNS[c].key] || '');
+        series(values, target.r2 - r2, copy).forEach((value, k) => changes.push({ row: state.rows[r2 + 1 + k], key: COLUMNS[c].key, value }));
+      }
+    } else {
+      for (let r = r1; r <= r2; r += 1) {
+        const values = [];
+        for (let c = c1; c <= c2; c += 1) values.push(state.rows[r].data[COLUMNS[c].key] || '');
+        series(values, target.c2 - c2, copy).forEach((value, k) => changes.push({ row: state.rows[r], key: COLUMNS[c2 + 1 + k].key, value }));
+      }
+    }
+    grid.fill = null;
+    setCells(changes);
+    selectRange(r1, c1, Math.min(target.r2, lastRow()), Math.min(target.c2, lastCol()));
+  }
+
+  // Doble clic en el cuadrito: rellena hacia abajo hasta donde haya datos en la columna vecina.
+  function fillToEnd() {
+    const from = bounds();
+    const filled = (r, c) => c >= 0 && c < COLUMNS.length && Boolean(String(state.rows[r]?.data[COLUMNS[c].key] || '').trim());
+    const side = filled(from.r2 + 1, from.c1 - 1) ? from.c1 - 1 : filled(from.r2 + 1, from.c2 + 1) ? from.c2 + 1 : null;
+    if (side === null) return;
+    let end = from.r2;
+    while (end + 1 < state.rows.length && filled(end + 1, side)) end += 1;
+    grid.fill = { from };
+    applyFill({ r1: from.r2 + 1, r2: end, c1: from.c1, c2: from.c2, down: true }, false);
+  }
+
+  const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1, 2)}-${pad(d.getDate(), 2)}`; };
+
   function select(r, c, extend = false) {
     r = Math.max(0, Math.min(r, state.rows.length - 1));
     c = Math.max(0, Math.min(c, COLUMNS.length - 1));
+    grid.range = null;
     grid.cr = r; grid.cc = c;
     if (!extend) { grid.ar = r; grid.ac = c; }
     grid.editing = null;
@@ -513,13 +622,35 @@
       if (nr >= state.rows.length && !extend) { state.rows.push(newRow()); renderRows(); }
       select(nr, (extend ? grid.cc : grid.ac) + dc, extend);
     };
+    // Enter / Tab dentro de un rango seleccionado recorren solo ese rango (como Excel).
+    const step = (dr, dc) => {
+      const { r1, r2, c1, c2 } = bounds();
+      if (r1 === r2 && c1 === c2) { move(dr, dc); return; }
+      let nr = grid.ar, nc = grid.ac;
+      if (dc) { nc += dc; if (nc > c2) { nc = c1; nr += 1; } if (nc < c1) { nc = c2; nr -= 1; } if (nr > r2) nr = r1; if (nr < r1) nr = r2; }
+      else { nr += dr; if (nr > r2) { nr = r1; nc += 1; } if (nr < r1) { nr = r2; nc -= 1; } if (nc > c2) nc = c1; if (nc < c1) nc = c2; }
+      // El rango se conserva mientras la celda activa lo recorre.
+      selectRange(nr, nc, nr, nc);
+      grid.range = { r1, r2, c1, c2 };
+      paint();
+    };
     if (event.isComposing) return;
     if (grid.editing) {
       const suggestions = input.list && input.value && (key === 'ArrowDown' || key === 'ArrowUp');
       if (key === 'Escape') { event.preventDefault(); input.value = grid.original; grid.editing = null; paint(); return; }
+      if (key === 'Enter' && ctrl) {
+        // Ctrl+Enter: escribe el mismo valor en todas las celdas seleccionadas.
+        event.preventDefault();
+        const value = input.value.trim();
+        grid.editing = null;
+        setCells(rangeCells(bounds()).map(cell => ({ ...cell, value })));
+        paint();
+        return;
+      }
+      if (ctrl && key === ';') { event.preventDefault(); input.setRangeText(today(), input.selectionStart, input.selectionEnd, 'end'); return; }
       if (key === 'Enter' || key === 'Tab') {
         event.preventDefault(); commit(input);
-        if (key === 'Tab') move(0, event.shiftKey ? -1 : 1); else move(event.shiftKey ? -1 : 1, 0);
+        if (key === 'Tab') step(0, event.shiftKey ? -1 : 1); else step(event.shiftKey ? -1 : 1, 0);
         return;
       }
       if (suggestions) return; // deja abrir la lista de sugerencias
@@ -540,9 +671,40 @@
       else if (lower === 'y') { event.preventDefault(); undo(true); }
       else if (lower === 'a') { event.preventDefault(); grid.ar = 0; grid.ac = 0; select(0, 0); grid.cr = state.rows.length - 1; grid.cc = COLUMNS.length - 1; paint(); }
       else if (lower === 'd') {
+        // Ctrl+D: rellena hacia abajo con la primera fila del rango (con una sola fila, copia la de arriba).
         event.preventDefault();
         const { r1, r2, c1, c2 } = bounds();
-        if (r2 > r1) setCells(rangeCells({ r1: r1 + 1, r2, c1, c2 }).map(cell => ({ ...cell, value: state.rows[r1].data[cell.key] || '' })));
+        const source = r2 > r1 ? r1 : r1 - 1;
+        if (source >= 0) setCells(rangeCells({ r1: source + 1, r2, c1, c2 }).map(cell => ({ ...cell, value: state.rows[source].data[cell.key] || '' })));
+      }
+      else if (lower === 'r') {
+        // Ctrl+R: rellena hacia la derecha con la primera columna del rango (con una sola columna, copia la de la izquierda).
+        event.preventDefault();
+        const { r1, r2, c1, c2 } = bounds();
+        const source = c2 > c1 ? c1 : c1 - 1;
+        if (source >= 0) {
+          const changes = [];
+          for (let rr = r1; rr <= r2; rr += 1) for (let cc = source + 1; cc <= c2; cc += 1) changes.push({ row: state.rows[rr], key: COLUMNS[cc].key, value: state.rows[rr].data[COLUMNS[source].key] || '' });
+          setCells(changes);
+        }
+      }
+      else if (key === ';') {
+        // Ctrl+; : fecha de hoy en las celdas seleccionadas.
+        event.preventDefault();
+        setCells(rangeCells(bounds()).map(cell => ({ ...cell, value: today() })));
+      }
+      else if (key === "'" || key === '"') {
+        // Ctrl+' : copia el valor de la celda de arriba.
+        event.preventDefault();
+        if (r > 0) setCells([{ row, key: COLUMNS[c].key, value: state.rows[r - 1].data[COLUMNS[c].key] || '' }]);
+      }
+      else if (key === ' ') {
+        // Ctrl+Espacio: selecciona las columnas completas.
+        event.preventDefault();
+        const { c1, c2 } = bounds();
+        selectRange(grid.ar, grid.ac, grid.ar, grid.ac);
+        grid.range = { r1: 0, r2: lastRow(), c1, c2 };
+        paint();
       }
       else if (key.startsWith('Arrow')) {
         event.preventDefault();
@@ -556,8 +718,24 @@
     }
     const arrows = { ArrowDown: [1, 0], ArrowUp: [-1, 0], ArrowRight: [0, 1], ArrowLeft: [0, -1] };
     if (arrows[key]) { event.preventDefault(); move(...arrows[key], event.shiftKey); return; }
-    if (key === 'Enter') { event.preventDefault(); move(event.shiftKey ? -1 : 1, 0); return; }
-    if (key === 'Tab') { event.preventDefault(); move(0, event.shiftKey ? -1 : 1); return; }
+    if (key === 'Enter') { event.preventDefault(); step(event.shiftKey ? -1 : 1, 0); return; }
+    if (key === 'Tab') { event.preventDefault(); step(0, event.shiftKey ? -1 : 1); return; }
+    if (key === ' ' && event.shiftKey) {
+      // Shift+Espacio: selecciona las filas completas.
+      event.preventDefault();
+      const { r1, r2 } = bounds();
+      selectRange(grid.ar, grid.ac, grid.ar, grid.ac);
+      grid.range = { r1, r2, c1: 0, c2: lastCol() };
+      paint();
+      return;
+    }
+    if (key === 'PageDown' || key === 'PageUp') {
+      event.preventDefault();
+      const page = Math.max(1, Math.floor(($('#pagosHojaWrap').clientHeight || 600) / 31) - 4);
+      const from = event.shiftKey ? grid.cr : grid.ar;
+      select(from + (key === 'PageDown' ? page : -page), event.shiftKey ? grid.cc : grid.ac, event.shiftKey);
+      return;
+    }
     if (key === 'Home') { event.preventDefault(); select(grid.ar, 0, event.shiftKey); return; }
     if (key === 'End') { event.preventDefault(); select(grid.ar, COLUMNS.length - 1, event.shiftKey); return; }
     if (key === 'Delete') { event.preventDefault(); clearRange(); return; }
@@ -575,7 +753,60 @@
     body.addEventListener('copy', event => onCopy(event, false));
     body.addEventListener('cut', event => onCopy(event, true));
     body.addEventListener('change', event => { if (event.target.classList.contains('hoja__input')) commit(event.target); });
+    // Letras de columna, números de fila y la esquina: seleccionan columnas, filas o toda la hoja.
+    const pickHeader = (kind, index, extend) => {
+      if (grid.editing && document.activeElement && document.activeElement.classList.contains('hoja__input')) commit(document.activeElement);
+      const from = extend ? bounds() : null;
+      if (kind === 'col') {
+        const [c1, c2] = from ? [Math.min(grid.ac, index), Math.max(grid.ac, index)] : [index, index];
+        selectRange(from ? grid.ar : 0, from ? grid.ac : index, from ? grid.ar : 0, from ? grid.ac : index);
+        grid.range = { r1: 0, r2: lastRow(), c1, c2 };
+      } else if (kind === 'row') {
+        const [r1, r2] = from ? [Math.min(grid.ar, index), Math.max(grid.ar, index)] : [index, index];
+        selectRange(from ? grid.ar : index, from ? grid.ac : 0, from ? grid.ar : index, from ? grid.ac : 0);
+        grid.range = { r1, r2, c1: 0, c2: lastCol() };
+      } else {
+        selectRange(0, 0, 0, 0);
+        grid.range = { r1: 0, r2: lastRow(), c1: 0, c2: lastCol() };
+      }
+      paint();
+    };
+    table.tHead.addEventListener('mousedown', event => {
+      if (event.button !== 0) return;
+      const th = event.target.closest('th');
+      if (!th) return;
+      if (th.classList.contains('hoja__esquina')) { event.preventDefault(); pickHeader('all'); return; }
+      if (th.dataset.col === undefined) return;
+      event.preventDefault();
+      pickHeader('col', Number(th.dataset.col), event.shiftKey);
+      grid.dragging = 'col';
+      grid.anchor = Number(th.dataset.col);
+    });
+    table.tHead.addEventListener('mouseover', event => {
+      const th = grid.dragging === 'col' && event.target.closest('th.hoja__letra');
+      if (!th || th.dataset.col === undefined) return;
+      const c = Number(th.dataset.col);
+      grid.range = { r1: 0, r2: lastRow(), c1: Math.min(grid.anchor, c), c2: Math.max(grid.anchor, c) };
+      paint();
+    });
     body.addEventListener('mousedown', event => {
+      if (event.button !== 0) return;
+      if (event.target.classList.contains('hoja__relleno')) {
+        // Arrastrar el cuadrito: rellena hacia abajo o a la derecha (con Ctrl solo copia).
+        event.preventDefault();
+        if (event.detail >= 2) { grid.fill = null; fillToEnd(); return; } // doble clic: hasta el final
+        grid.fill = { from: bounds(), to: null };
+        return;
+      }
+      const num = event.target.closest('td.hoja__num');
+      if (num) {
+        event.preventDefault();
+        const r = Number(num.parentElement.dataset.row);
+        pickHeader('row', r, event.shiftKey);
+        grid.dragging = 'row';
+        grid.anchor = r;
+        return;
+      }
       const input = event.target.closest('td') && event.target.closest('td').querySelector('.hoja__input');
       if (!input || event.button !== 0 || event.target.closest('button')) return;
       const { r, c } = positionOf(input);
@@ -587,7 +818,22 @@
       if (event.target !== input) { event.preventDefault(); input.focus({ preventScroll: true }); }
     });
     body.addEventListener('mouseover', event => {
-      if (!grid.dragging) return;
+      if (grid.fill) {
+        const td = event.target.closest('td[data-col], td.hoja__num');
+        if (!td) return;
+        grid.fill.to = { r: Number(td.parentElement.dataset.row), c: td.dataset.col === undefined ? grid.fill.from.c2 : Number(td.dataset.col) };
+        paint();
+        return;
+      }
+      if (grid.dragging === 'row') {
+        const tr = event.target.closest('tr[data-row]');
+        if (!tr) return;
+        const r = Number(tr.dataset.row);
+        grid.range = { r1: Math.min(grid.anchor, r), r2: Math.max(grid.anchor, r), c1: 0, c2: lastCol() };
+        paint();
+        return;
+      }
+      if (grid.dragging !== true) return;
       const td = event.target.closest('td[data-col]');
       if (!td) return;
       const r = Number(td.parentElement.dataset.row), c = Number(td.dataset.col);
@@ -595,8 +841,15 @@
       window.getSelection().removeAllRanges();
       select(r, c, true);
     });
-    document.addEventListener('mouseup', () => { grid.dragging = false; });
+    document.addEventListener('mouseup', event => {
+      grid.dragging = false;
+      if (!grid.fill) return;
+      const target = fillTarget();
+      if (target) applyFill(target, event.ctrlKey || event.metaKey);
+      else { grid.fill = null; paint(); }
+    });
     body.addEventListener('dblclick', event => {
+      if (event.target.classList.contains('hoja__relleno')) return;
       const input = event.target.closest('.hoja__input');
       if (!input || state.rows[positionOf(input).r] && locked(state.rows[positionOf(input).r])) return;
       startEdit(input, 'edit');
