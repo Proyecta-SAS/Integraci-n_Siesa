@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.1 - 2026-12-28
+
+- Los pagos que se envían a Alegra ya no llevan el comentario «sin comentario»; solo queda «Registrado desde Avanzar Services».
+
 ## 0.7.0 - 2026-12-28
 
 - Nuevo «Subir pagos Beta» en Siesa Alianza: la misma hoja tipo Excel de Alegra (11 columnas del pago) que valida y envía a Siesa con el proceso del módulo actual; lo cargado queda en «Pagos registrados». El módulo «Subir pagos» de Siesa no cambia.
