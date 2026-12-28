@@ -100,6 +100,11 @@
   const SAVE_BATCH = 400;
   const grid = { ar: 0, ac: 0, cr: 0, cc: 0, editing: null, original: '', dragging: false, fill: null, undo: [], redo: [] };
   const hasData = row => Boolean(row.id) || Object.values(row.data).some(value => String(value || '').trim());
+  // Fila sin datos reales: vacía o solo con la cantidad 1 (el valor por defecto). No muestra alertas ni cuenta como pago.
+  const blank = row => !Object.entries(row.data).some(([key, value]) => {
+    const text = String(value || '').trim();
+    return text && !(key === 'cantidad' && text === '1');
+  });
   // Filtro por columna (como «Crear un filtro» de Sheets): { clave de columna: Set de valores visibles }.
   const filters = {};
   const cellValue = (row, key) => String(row.data[key] || '').trim();
@@ -137,7 +142,8 @@
   function rowState(row) {
     if (row.status === 'revisar') return { tone: 'revisar', label: 'Por revisar', detail: row.error || `Confirma en ${target()} si el pago quedó registrado.` };
     if (row.status === 'enviando') return { tone: 'espera', label: 'Enviando…', detail: '' };
-    if (!row.id) return hasData(row) ? { tone: 'espera', label: 'Guardando…', detail: '' } : null;
+    if (blank(row) && row.status !== 'enviando') return null;
+    if (!row.id) return { tone: 'espera', label: 'Guardando…', detail: '' };
     if (row.status === 'error') return { tone: 'error', label: `Rechazado por ${target()}`, detail: [row.error, ...row.issues].filter(Boolean).join(' · ') };
     if (row.ready) return { tone: 'ok', label: 'Lista', detail: money(row.total) };
     return { tone: 'aviso', label: 'Con avisos', detail: row.issues.join(' · ') };
@@ -258,7 +264,7 @@
     renderNotices();
     const ready = state.rows.filter(row => row.ready);
     const sum = kind => ready.filter(row => row.data.tipo === kind).reduce((total, row) => total + Number(row.total || 0), 0);
-    $('#pagosFilas').textContent = String(state.rows.filter(hasData).length);
+    $('#pagosFilas').textContent = String(state.rows.filter(row => !blank(row)).length);
     $('#pagosListas').textContent = String(ready.length);
     $('#pagosIngresos').textContent = money(sum('Ingreso'));
     $('#pagosEgresos').textContent = money(sum('Egreso'));
@@ -282,7 +288,7 @@
     send.disabled = !state.configured || !ready.length || running || state.saving || state.dirty.size > 0;
     $('#pagosEnviarTexto').textContent = running ? 'Enviando…' : !state.configured ? `Conexión con ${target()} pendiente` : ready.length ? `Enviar ${ready.length} ${ready.length === 1 ? 'pago' : 'pagos'} a ${target()}` : `Enviar a ${target()}`;
     // Barra de envío (abajo de la hoja): qué se va a enviar y por qué el botón está apagado.
-    const pending = state.rows.filter(row => hasData(row) && !row.ready && row.status !== 'revisar').length;
+    const pending = state.rows.filter(row => !blank(row) && !row.ready && row.status !== 'revisar').length;
     $('#pagosEnvioTitulo').textContent = running ? `Enviando pagos a ${target()}…`
       : ready.length ? `${ready.length} ${ready.length === 1 ? 'pago listo' : 'pagos listos'} para enviar` : 'Ningún pago listo para enviar';
     $('#pagosEnvioDetalle').textContent = !state.configured ? (state.reason || `Falta configurar la conexión con ${target()} de esta empresa.`)
@@ -1225,7 +1231,7 @@
   // envío
   function openSend() {
     const ready = state.rows.filter(row => row.ready);
-    const withIssues = state.rows.filter(row => hasData(row) && !row.ready && row.status !== 'revisar').length;
+    const withIssues = state.rows.filter(row => !blank(row) && !row.ready && row.status !== 'revisar').length;
     const sum = kind => ready.filter(row => row.data.tipo === kind).reduce((total, row) => total + Number(row.total || 0), 0);
     $('#pagosEnviarTitulo').textContent = `Enviar pagos a ${target()}`;
     $('#pagosEnviarNota').textContent = state.company === 'siesa'
@@ -1535,7 +1541,7 @@
       if (data.siesa) cards.push(el('article', { class: 'inicio-tarjeta inicio-tarjeta--siesa' },
         el('span', { class: 'section-label', text: 'Siesa' }), el('h3', { text: 'Siesa Alianza' }),
         el('p', { text: 'Recibos de caja por otros ingresos.' }),
-        el('div', { class: 'inicio-tarjeta__links' }, el('a', { class: 'boton boton--primario boton--sm', href: '/resumen', 'data-nav': '1', text: 'Abrir resumen' }))));
+        el('div', { class: 'inicio-tarjeta__links' }, el('a', { class: 'boton boton--primario boton--sm', href: '/pagos', 'data-nav': '1', text: 'Subir pagos' }))));
       for (const company of data.companies) {
         cards.push(el('article', { class: `inicio-tarjeta inicio-tarjeta--${company.key}` },
           el('span', { class: 'section-label', text: 'Alegra' }), el('h3', { text: company.label }),

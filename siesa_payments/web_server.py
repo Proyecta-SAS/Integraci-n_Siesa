@@ -725,7 +725,7 @@ class AppHandler(BaseHTTPRequestHandler):
                     self._json({"ok": True, "users": self._app().auth.list_users()})
                 return
             if parsed.path == "/usuarios" and session["role"] != ADMIN:
-                self._redirect("/resumen")
+                self._redirect("/inicio")
                 return
             if parsed.path == "/api/alegra/inicio":
                 keys = [key for key in ("antiguo", "lidera", "alianza", "prosperar") if can_open(session, key)]

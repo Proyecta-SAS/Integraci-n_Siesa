@@ -279,7 +279,7 @@ class SSOHTTPTests(TestCase):
         location, state_cookie = self.start('/auth/sso?next=https://evil.example')
         query = self.keycloak.authorize(location, 'sub-1', EMAIL)
         status, headers, _ = self.request('/auth/callback?' + query + '&next=https://evil.example', cookie=state_cookie)
-        self.assertEqual((status, headers['Location']), (303, '/resumen'))
+        self.assertEqual((status, headers['Location']), (303, '/inicio'))
 
     def test_state_must_belong_to_the_same_browser(self):
         self.app.auth.authorize_sso_user(EMAIL)

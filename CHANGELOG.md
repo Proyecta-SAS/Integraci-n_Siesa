@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.2 - 2026-12-28
+
+- Se quita «Resumen» del menú de Siesa; al iniciar sesión se entra a Inicio y la tarjeta de Siesa abre «Subir pagos».
+- Una fila vacía o con solo la cantidad 1 ya no muestra alerta ni cuenta en «Filas» ni en «Filas por corregir».
+
 ## 0.7.1 - 2026-12-28
 
 - Los pagos que se envían a Alegra ya no llevan el comentario «sin comentario»; solo queda «Registrado desde Avanzar Services».
