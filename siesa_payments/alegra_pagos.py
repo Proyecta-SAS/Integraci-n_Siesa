@@ -791,6 +791,24 @@ class AlegraPagos:
             raise PagosError("Esta fila se está enviando o espera revisión; no se puede eliminar")
         return {"deleted": draft_id}
 
+    def reorder_drafts(self, key, ids, user):
+        """Guarda el orden de la hoja (al insertar o mover filas). Solo toca filas de esta empresa."""
+        self.company(key)
+        if not isinstance(ids, list) or len(ids) > MAX_ROWS or not all(
+                isinstance(item, str) and re.fullmatch(r"[a-f0-9]{32}", item) for item in ids):
+            raise PagosError("Orden no válido")
+        if len(set(ids)) != len(ids):
+            raise PagosError("Orden no válido")
+        with self.db.transaction() as conn:
+            known = {row["id"] for row in conn.execute("SELECT id FROM alegra_borradores WHERE company=?", (key,))}
+            listed = [item for item in ids if item in known]
+            # Las filas que no vienen en la lista (p. ej. de otra persona) quedan al final, en su orden actual.
+            rest = [row["id"] for row in conn.execute(
+                "SELECT id FROM alegra_borradores WHERE company=? ORDER BY position,created_at", (key,)) if row["id"] not in set(listed)]
+            for position, draft_id in enumerate(listed + rest, 1):
+                conn.execute("UPDATE alegra_borradores SET position=? WHERE id=? AND company=?", (position, draft_id, key))
+        return {"ordered": len(listed)}
+
     def resolve_review(self, key, draft_id, action, user, alegra_id=""):
         """Una fila «por revisar» (Alegra no confirmó): volver a intentar o marcarla como registrada."""
         self.company(key)

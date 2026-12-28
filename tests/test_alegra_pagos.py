@@ -199,6 +199,16 @@ class PagosTests(TestCase):
         self.assertEqual((data['missing'], imported['tipo'], imported['tipo_contacto'], imported['cliente'], imported['nombre']),
                          ([], 'Ingreso', 'Cliente', 'CREAR', 'ANA'))
 
+    def test_rows_keep_the_order_saved_from_the_sheet(self):
+        a, b, c = self.save(row(valor='1'), row(valor='2'), row(valor='3'))
+        self.assertEqual(self.pagos.reorder_drafts('lidera', [c['id'], a['id']], USER), {'ordered': 2})
+        self.assertEqual([d['data']['valor'] for d in self.pagos.drafts('lidera')['rows']], ['3', '1', '2'])
+        self.assertEqual(self.pagos.reorder_drafts('lidera', ['f' * 32, b['id']], USER), {'ordered': 1})
+        self.assertEqual([d['data']['valor'] for d in self.pagos.drafts('lidera')['rows']], ['2', '3', '1'])
+        for bad in ('x', [1], [a['id'], a['id']], ['no-es-id']):
+            with self.assertRaises(PagosError):
+                self.pagos.reorder_drafts('lidera', bad, USER)
+
     def test_rows_are_validated_against_the_catalogs(self):
         good, bad = self.save(row(), row(cuenta_bancaria='OTRO BANCO', valor='', tipo='Venta', concepto='1 activo'))
         self.assertTrue(good['ready'])
@@ -470,6 +480,10 @@ class PagosHTTPTests(TestCase):
         status, data = self.request('POST', '/api/alegra/lidera/filas/importar', {'name': 'p.csv', 'content': csv}, entry)
         self.assertEqual((status, data['rows'][0]['valor']), (200, '5000'))
         self.assertEqual(self.request('POST', '/api/alegra/alianza/filas/importar', {'name': 'p.csv', 'content': csv}, entry)[0], 403)
+        saved = self.request('GET', '/api/alegra/lidera/filas', session=entry)[1]['rows']
+        status, data = self.request('POST', '/api/alegra/lidera/filas/orden', {'ids': [saved[-1]['id']]}, entry)
+        self.assertEqual((status, data['ordered']), (200, 1))
+        self.assertEqual(self.request('POST', '/api/alegra/alianza/filas/orden', {'ids': []}, entry)[0], 403)
         status, data = self.request('GET', '/api/alegra/lidera/plantilla', session=entry)
         self.assertEqual((status, data['name']), (200, 'Plantilla_subir_pagos.xlsx'))
         status, data = self.request('POST', '/api/alegra/lidera/enviar', {}, admin)

@@ -97,6 +97,10 @@
   const SAVE_BATCH = 400;
   const grid = { ar: 0, ac: 0, cr: 0, cc: 0, editing: null, original: '', dragging: false, fill: null, undo: [], redo: [] };
   const hasData = row => Boolean(row.id) || Object.values(row.data).some(value => String(value || '').trim());
+  // Filtro por columna (como «Crear un filtro» de Sheets): { clave de columna: Set de valores visibles }.
+  const filters = {};
+  const cellValue = (row, key) => String(row.data[key] || '').trim();
+  const hidden = row => Object.entries(filters).some(([key, allowed]) => !allowed.has(cellValue(row, key)));
   const locked = row => row.status === 'enviando' || row.status === 'revisar';
   const letter = index => { let text = ''; for (index += 1; index; index = Math.floor((index - 1) / 26)) text = String.fromCharCode(65 + (index - 1) % 26) + text; return text; };
   const widthStyle = column => ({ width: `${column.width}px`, minWidth: `${column.width}px`, maxWidth: `${column.width}px` });
@@ -141,7 +145,7 @@
   }
 
   function rowClass(row) {
-    return `hoja__fila hoja__fila--${row.id ? row.status : 'local'}${row.ready ? ' hoja__fila--lista' : ''}`;
+    return `hoja__fila hoja__fila--${row.id ? row.status : 'local'}${row.ready ? ' hoja__fila--lista' : ''}${hidden(row) ? ' hoja__fila--oculta' : ''}`;
   }
 
   function renderRow(row, index) {
@@ -301,6 +305,7 @@
       }
       if (!toSave.length) return;
       const data = await post(company, 'filas', { rows: toSave.map(row => ({ id: row.id || null, data: row.data })) });
+      if (toSave.some(row => !row.id)) state.orderDirty = true; // las filas nuevas llegan al final: se guarda el orden de la hoja
       if (company !== state.company) return;
       if (data.blocked) {
         say($('#pagosMensaje'), 'Algunas filas no se guardaron porque se están enviando o esperan revisión. Se recargó la hoja.', true);
@@ -327,7 +332,16 @@
       state.saving = false;
       renderSummary();
       if (state.dirty.size) setTimeout(flush, 800);
+      else if (state.orderDirty) saveOrder();
     }
+  }
+
+  async function saveOrder() {
+    if (state.saving || state.dirty.size || !state.orderDirty) return;
+    const company = state.company;
+    state.orderDirty = false;
+    try { await post(company, 'filas/orden', { ids: state.rows.filter(row => row.id).map(row => row.id) }); }
+    catch (error) { state.orderDirty = true; say($('#pagosMensaje'), `No se pudo guardar el orden de las filas: ${error.message}`, true); }
   }
 
   function newRow() {
@@ -538,7 +552,10 @@
 
   function rangeCells({ r1, r2, c1, c2 }) {
     const cells = [];
-    for (let r = r1; r <= r2; r += 1) for (let c = c1; c <= c2; c += 1) cells.push({ row: state.rows[r], key: COLUMNS[c].key });
+    for (let r = r1; r <= r2; r += 1) {
+      if (hidden(state.rows[r])) continue;
+      for (let c = c1; c <= c2; c += 1) cells.push({ row: state.rows[r], key: COLUMNS[c].key });
+    }
     return cells;
   }
   const clearRange = () => setCells(rangeCells(bounds()).map(cell => ({ ...cell, value: '' })));
@@ -547,6 +564,7 @@
     const { r1, r2, c1, c2 } = bounds();
     const lines = [];
     for (let r = r1; r <= r2; r += 1) {
+      if (hidden(state.rows[r])) continue;
       const cells = [];
       for (let c = c1; c <= c2; c += 1) cells.push(String((state.rows[r].data[COLUMNS[c].key]) || '').replace(/[\t\r\n]+/g, ' '));
       lines.push(cells.join('\t'));
@@ -586,6 +604,12 @@
     const single = matrix.length === 1 && matrix[0].length === 1;
     if (grid.editing && single) return; // dentro de una celda en edición se pega como texto
     event.preventDefault();
+    pasteText(text);
+  }
+
+  function pasteText(text) {
+    const matrix = parseClipboard(text);
+    const single = matrix.length === 1 && matrix[0].length === 1;
     const { r1, r2, c1, c2 } = bounds();
     if (single && (r2 > r1 || c2 > c1)) {
       setCells(rangeCells({ r1, r2, c1, c2 }).map(cell => ({ ...cell, value: matrix[0][0] })));
@@ -618,7 +642,8 @@
     const key = event.key;
     const row = state.rows[r];
     const move = (dr, dc, extend = false) => {
-      const nr = (extend ? grid.cr : grid.ar) + dr;
+      let nr = (extend ? grid.cr : grid.ar) + dr;
+      while (dr && state.rows[nr] && hidden(state.rows[nr])) nr += dr;
       if (nr >= state.rows.length && !extend) { state.rows.push(newRow()); renderRows(); }
       select(nr, (extend ? grid.cc : grid.ac) + dc, extend);
     };
@@ -745,6 +770,193 @@
     if (key.length === 1 && !event.altKey) { input.value = ''; startEdit(input, 'enter'); grid.original = row.data[COLUMNS[c].key] || ''; }
   }
 
+
+  // ---- menú de clic derecho (como Google Sheets)
+  const ICON = {
+    cortar: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12"/>',
+    copiar: '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16V5a2 2 0 0 1 2-2h11"/>',
+    pegar: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>',
+    insertar: '<path d="M12 5v14M5 12h14"/>',
+    eliminar: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>',
+    borrar: '<path d="M18 6 6 18M6 6l12 12"/>',
+    filtro: '<path d="M22 3H2l8 9.46V19l4 2v-8.54z"/>',
+    quitar: '<path d="M22 3H2l8 9.46V19l4 2v-8.54zM16 16l5 5M21 16l-5 5"/>',
+  };
+  const svg = name => `<svg class="icono" viewBox="0 0 24 24" aria-hidden="true">${ICON[name]}</svg>`;
+  let menu = null;
+
+  function closeMenu() {
+    if (menu) { menu.remove(); menu = null; }
+  }
+
+  function openMenu(x, y, column) {
+    closeMenu();
+    const { r1, r2 } = bounds();
+    const n = r2 - r1 + 1, filas = n === 1 ? '1 fila' : `${n} filas`;
+    const label = COLUMNS[column] ? COLUMNS[column].label : '';
+    const anyFilter = Object.keys(filters).length > 0;
+    const items = [
+      ['cortar', 'Cortar', 'Ctrl+X', () => copyRange(true)],
+      ['copiar', 'Copiar', 'Ctrl+C', () => copyRange(false)],
+      ['pegar', 'Pegar', 'Ctrl+V', pasteFromClipboard],
+      null,
+      ['insertar', `Insertar ${filas} encima`, '', () => insertRows(r1, n)],
+      ['insertar', `Insertar ${filas} debajo`, '', () => insertRows(r2 + 1, n)],
+      ['eliminar', `Eliminar ${filas}`, '', null, 'confirmar'],
+      ['borrar', `Borrar datos de ${n === 1 ? 'la fila' : `las ${n} filas`}`, '', () => clearRows(r1, r2)],
+      null,
+      ['filtro', `Filtrar por «${label}»`, '', () => openFilter(column)],
+      anyFilter ? ['quitar', 'Quitar todos los filtros', '', clearFilters] : undefined,
+    ].filter(item => item !== undefined);
+    menu = el('div', { class: 'hoja-menu', role: 'menu' });
+    for (const item of items) {
+      if (!item) { menu.append(el('div', { class: 'hoja-menu__sep', role: 'separator' })); continue; }
+      const [icon, text, keys, action, confirm] = item;
+      const button = el('button', { class: 'hoja-menu__item', type: 'button', role: 'menuitem' });
+      button.innerHTML = svg(icon);
+      const name = el('span', { class: 'hoja-menu__txt', text });
+      button.append(name, el('kbd', { class: 'hoja-menu__atajo', text: keys }));
+      if (confirm) {
+        button.classList.add('hoja-menu__item--peligro');
+        button.addEventListener('click', () => {
+          if (button.dataset.confirm !== '1') { button.dataset.confirm = '1'; name.textContent = `Confirmar: eliminar ${filas}`; return; }
+          closeMenu(); deleteRows(r1, r2);
+        });
+      } else button.addEventListener('click', () => { closeMenu(); action(); });
+      menu.append(button);
+    }
+    menu.opened = Date.now();
+    document.body.append(menu);
+    const box = menu.getBoundingClientRect();
+    menu.style.left = `${Math.max(8, Math.min(x, innerWidth - box.width - 8))}px`;
+    menu.style.top = `${Math.max(8, Math.min(y, innerHeight - box.height - 8))}px`;
+    menu.querySelector('button').focus({ preventScroll: true });
+  }
+
+  async function copyRange(cut) {
+    try { await navigator.clipboard.writeText(rangeText()); }
+    catch { say($('#pagosMensaje'), 'El navegador no dejó copiar desde el menú: usa Ctrl+C.', true); return; }
+    if (cut) clearRange();
+    say($('#pagosMensaje'), cut ? 'Cortado. Pégalo con Ctrl+V.' : 'Copiado. Pégalo con Ctrl+V (también en Excel).');
+    inputAt(grid.ar, grid.ac)?.focus({ preventScroll: true });
+  }
+
+  async function pasteFromClipboard() {
+    let text;
+    try { text = await navigator.clipboard.readText(); }
+    catch { say($('#pagosMensaje'), 'El navegador no dejó pegar desde el menú: usa Ctrl+V.', true); return; }
+    if (text) pasteText(text);
+    inputAt(grid.ar, grid.ac)?.focus({ preventScroll: true });
+  }
+
+  function insertRows(at, count) {
+    state.rows.splice(at, 0, ...Array.from({ length: count }, newRow));
+    state.orderDirty = true;
+    renderRows();
+    select(at, grid.ac);
+    saveOrder();
+  }
+
+  function clearRows(r1, r2) {
+    const changes = [];
+    for (let r = r1; r <= r2; r += 1) for (const column of COLUMNS) changes.push({ row: state.rows[r], key: column.key, value: '' });
+    setCells(changes);
+  }
+
+  async function deleteRows(r1, r2) {
+    const rows = state.rows.slice(r1, r2 + 1).filter(row => !hidden(row));
+    const blocked = rows.filter(locked);
+    const company = state.company;
+    for (const row of rows) {
+      if (locked(row)) continue;
+      state.dirty.delete(row.key);
+      if (row.id) {
+        try { await post(company, 'filas/eliminar', { id: row.id }); }
+        catch (error) { if (error.status !== 404) { say($('#pagosMensaje'), error.message, true); break; } }
+      }
+      state.rows = state.rows.filter(item => item !== row);
+    }
+    if (company !== state.company) return;
+    // Lo eliminado no se puede deshacer: se limpia el historial de esas filas.
+    const gone = new Set(rows.filter(row => !state.rows.includes(row)).map(row => row.key));
+    grid.undo = grid.undo.filter(batch => !batch.some(item => gone.has(item.key)));
+    grid.redo = grid.redo.filter(batch => !batch.some(item => gone.has(item.key)));
+    renderRows();
+    select(Math.min(r1, state.rows.length - 1), grid.ac);
+    say($('#pagosMensaje'), (gone.size === 1 ? 'Se eliminó 1 fila.' : `Se eliminaron ${gone.size} filas.`)
+      + (blocked.length ? ` ${blocked.length} no se tocaron porque se están enviando o esperan revisión.` : ''));
+  }
+
+  // ---- filtro por columna
+  let filterBox = null;
+  function closeFilter() { if (filterBox) { filterBox.remove(); filterBox = null; } }
+
+  function openFilter(column) {
+    closeFilter();
+    const key = COLUMNS[column].key;
+    const counts = new Map();
+    // Las demás columnas filtradas se respetan: solo se listan los valores de las filas que quedan.
+    for (const row of state.rows) {
+      const others = Object.entries(filters).every(([k, allowed]) => k === key || allowed.has(cellValue(row, k)));
+      if (others) counts.set(cellValue(row, key), (counts.get(cellValue(row, key)) || 0) + 1);
+    }
+    const values = [...counts.keys()].sort((a, b) => (a === '') - (b === '') || a.localeCompare(b, 'es', { numeric: true }));
+    const current = filters[key];
+    filterBox = el('div', { class: 'hoja-filtro', role: 'dialog', 'aria-label': `Filtrar por ${COLUMNS[column].label}` });
+    const search = el('input', { class: 'campo__input hoja-filtro__buscar', type: 'search', placeholder: 'Buscar…', autocomplete: 'off' });
+    const list = el('div', { class: 'hoja-filtro__lista' });
+    const boxes = values.map(value => {
+      const check = el('input', { type: 'checkbox', checked: !current || current.has(value) });
+      const line = el('label', { class: 'hoja-filtro__op' }, check, el('span', { text: value || '(vacías)' }), el('small', { text: String(counts.get(value)) }));
+      list.append(line);
+      return { value, check, line };
+    });
+    search.addEventListener('input', () => {
+      const q = search.value.trim().toLowerCase();
+      boxes.forEach(({ value, line }) => { line.hidden = Boolean(q) && !(value || '(vacías)').toLowerCase().includes(q); });
+    });
+    const all = el('button', { class: 'boton boton--plano boton--sm', type: 'button', text: 'Todos', onclick: () => boxes.forEach(b => { if (!b.line.hidden) b.check.checked = true; }) });
+    const none = el('button', { class: 'boton boton--plano boton--sm', type: 'button', text: 'Ninguno', onclick: () => boxes.forEach(b => { if (!b.line.hidden) b.check.checked = false; }) });
+    const apply = el('button', { class: 'boton boton--primario boton--sm', type: 'button', text: 'Aceptar', onclick: () => {
+      const allowed = new Set(boxes.filter(b => b.check.checked).map(b => b.value));
+      if (allowed.size === values.length) delete filters[key]; else filters[key] = allowed;
+      closeFilter(); applyFilters();
+    } });
+    const cancel = el('button', { class: 'boton boton--plano boton--sm', type: 'button', text: 'Cancelar', onclick: closeFilter });
+    filterBox.append(el('strong', { class: 'hoja-filtro__titulo', text: `Filtrar «${COLUMNS[column].label}»` }), search,
+      el('div', { class: 'hoja-filtro__rapido' }, all, none), list, el('div', { class: 'hoja-filtro__botones' }, cancel, apply));
+    document.body.append(filterBox);
+    const th = $(`#pagosHoja thead th.hoja__letra[data-col="${column}"]`);
+    const rect = th ? th.getBoundingClientRect() : { left: 100, bottom: 100 };
+    const box = filterBox.getBoundingClientRect();
+    filterBox.style.left = `${Math.max(8, Math.min(rect.left, innerWidth - box.width - 8))}px`;
+    filterBox.style.top = `${Math.max(8, Math.min(rect.bottom + 4, innerHeight - box.height - 8))}px`;
+    search.focus();
+  }
+
+  function clearFilters() {
+    Object.keys(filters).forEach(key => delete filters[key]);
+    applyFilters();
+  }
+
+  function applyFilters() {
+    renderRows();
+    const active = Object.keys(filters);
+    document.querySelectorAll('#pagosHoja thead .hoja__letra[data-col]').forEach(th => {
+      th.classList.toggle('hoja__letra--filtro', active.includes(COLUMNS[Number(th.dataset.col)].key));
+    });
+    const bar = $('#pagosFiltroBarra');
+    const visible = state.rows.filter(row => hasData(row) && !hidden(row)).length;
+    bar.hidden = !active.length;
+    $('#pagosFiltroTexto').textContent = active.length
+      ? `Filtro en ${active.map(key => `«${COLUMNS.find(c => c.key === key).label}»`).join(', ')}: se ven ${visible} de ${state.rows.filter(hasData).length} filas.`
+      : '';
+    if (state.rows[grid.ar] && hidden(state.rows[grid.ar])) {
+      const first = state.rows.findIndex(row => !hidden(row));
+      if (first >= 0) select(first, grid.ac);
+    }
+  }
+
   function bindGrid() {
     const table = $('#pagosHoja');
     const body = table.tBodies[0];
@@ -789,6 +1001,35 @@
       grid.range = { r1: 0, r2: lastRow(), c1: Math.min(grid.anchor, c), c2: Math.max(grid.anchor, c) };
       paint();
     });
+    // Clic derecho en una celda, en el número de fila o en la letra de columna.
+    table.addEventListener('contextmenu', event => {
+      const td = event.target.closest('td[data-col], td.hoja__num, th.hoja__letra[data-col]');
+      if (!td) return;
+      event.preventDefault();
+      if (grid.editing && document.activeElement && document.activeElement.classList.contains('hoja__input')) commit(document.activeElement);
+      const { r1, r2, c1, c2 } = bounds();
+      const isHead = td.tagName === 'TH', isNum = td.classList.contains('hoja__num');
+      const r = isHead ? grid.ar : Number(td.parentElement.dataset.row);
+      const c = isNum ? grid.ac : Number(td.dataset.col);
+      // Si se hace clic fuera de lo seleccionado, se selecciona esa celda (o esa fila / columna).
+      if (isNum && (r < r1 || r > r2)) pickHeader('row', r, false);
+      else if (isHead && (c < c1 || c > c2)) pickHeader('col', c, false);
+      else if (!isNum && !isHead && (r < r1 || r > r2 || c < c1 || c > c2)) select(r, c);
+      openMenu(event.clientX, event.clientY, c);
+    });
+    document.addEventListener('mousedown', event => {
+      if (menu && !menu.contains(event.target)) closeMenu();
+      if (filterBox && !filterBox.contains(event.target)) closeFilter();
+    }, true);
+    document.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || !(menu || filterBox)) return;
+      event.preventDefault(); event.stopPropagation();
+      closeMenu(); closeFilter();
+      inputAt(grid.ar, grid.ac)?.focus({ preventScroll: true });
+    }, true);
+    window.addEventListener('scroll', event => { if (menu && Date.now() - menu.opened > 300 && !menu.contains(event.target)) closeMenu(); }, true);
+    window.addEventListener('resize', () => { closeMenu(); closeFilter(); });
+    $('#pagosFiltroQuitar').addEventListener('click', clearFilters);
     body.addEventListener('mousedown', event => {
       if (event.button !== 0) return;
       if (event.target.classList.contains('hoja__relleno')) {
