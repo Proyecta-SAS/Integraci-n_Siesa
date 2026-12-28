@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.8 - 2026-12-28
+
+- «Subir pagos» tiene menú de clic derecho como Google Sheets: cortar, copiar, pegar, insertar filas encima o debajo, eliminar filas, borrar los datos de la fila y filtrar por columna.
+- El orden de las filas se guarda (al insertar una fila en medio, queda en su lugar al recargar).
+- Filtro por columna con búsqueda y conteo por valor; la barra del filtro dice cuántas filas se ven y permite quitarlo.
+- Botones con íconos, agrupados y más separados.
+- Nueva guía «¿Cómo subir pagos?» con los pasos y la lista de atajos de Excel.
+
 ## 0.6.7 - 2026-12-28
 
 - «Subir pagos» abre con 50 filas.
