@@ -101,3 +101,8 @@
 .app-ui .siesa-accion--enviar{margin-left:auto}.app-ui .siesa-accion--enviar small{color:inherit;opacity:.85}
 .app-ui #filas .operator-panel{margin-bottom:16px}.app-ui #filas .integration-context,.app-ui #filas .technical-panel{margin-top:16px}
 .app-ui .pagos-motivo{margin:0 0 12px;padding:10px 14px;border-radius:8px;background:#fff7e6;color:#8a5a00;border:1px solid #f3d9a4;font-size:.85rem}
+/* Controlador de relleno (cuadrito de Excel), vista previa y encabezados que seleccionan. */
+.app-ui .hoja td[data-col]{position:relative}
+.app-ui .hoja__relleno{position:absolute;right:0;bottom:0;width:7px;height:7px;background:#217346;box-shadow:0 0 0 1px var(--surface);cursor:crosshair;z-index:2}
+.app-ui .hoja td.hoja__previa{outline:1px dashed #217346;outline-offset:-2px;background:color-mix(in srgb,#217346 6%,var(--surface))}
+.app-ui .hoja th.hoja__letra[data-col],.app-ui .hoja td.hoja__num,.app-ui .hoja .hoja__esquina{cursor:pointer;user-select:none}

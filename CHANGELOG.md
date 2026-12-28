@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.7 - 2026-12-28
+
+- «Subir pagos» abre con 50 filas.
+- Más atajos de Excel: Ctrl+Enter (llena la selección), Ctrl+R, Ctrl+D desde la fila de arriba, Ctrl+; (fecha de hoy), Ctrl+' (copia la celda de arriba), Ctrl+Espacio / Shift+Espacio, RePág / AvPág, y Enter / Tab recorren el rango seleccionado.
+- Clic en las letras, números de fila o la esquina selecciona columnas, filas o toda la hoja.
+- Cuadrito de relleno: arrastrarlo rellena abajo o a la derecha (fechas, números y «Pago 1» siguen la serie; con Ctrl solo copia); doble clic rellena hasta el final.
+
 ## 0.6.6 - 2026-12-24
 
 - «Importar Excel» acepta la plantilla descargada: la columna «Tipo» (contacto nuevo) ya no se confunde con «Tipo de transacción».
