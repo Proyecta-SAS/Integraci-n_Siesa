@@ -289,6 +289,7 @@ class AlegraPagos:
         self.jobs, self.jobs_lock = {}, threading.Lock()
         self._simulated = {}
         self._synced, self.sync_lock = {}, threading.Lock()
+        self._refreshing = set()
 
     # -- empresas y conexión
     def company(self, key):
@@ -397,11 +398,35 @@ class AlegraPagos:
                 self._audit(conn, key, user, "catalogos_alegra", "", changes)
         return {kind: len(items) for kind, items in catalogs.items()}
 
+    def _refresh_in_background(self, key):
+        """Actualiza con Alegra sin hacer esperar a quien abre la hoja; el siguiente ingreso ya trae lo nuevo."""
+        with self.sync_lock:
+            if key in self._refreshing or self.clock() - self._synced.get(key, 0) < SYNC_EVERY:
+                return
+            self._refreshing.add(key)
+
+        def run():
+            try:
+                self.refresh_catalogs(key)
+            except Exception:  # noqa: BLE001 - un fallo de Alegra no debe tumbar el hilo
+                LOGGER.exception("No se pudieron actualizar los catálogos de %s", key)
+            finally:
+                with self.sync_lock:
+                    self._refreshing.discard(key)
+
+        threading.Thread(target=run, name=f"catalogos-{key}", daemon=True).start()
+
     def catalogs(self, key):
         self.company(key)
-        self.refresh_catalogs(key)
         with self.db.transaction() as conn:
-            grouped = self._labelled(self._catalog_rows(conn, key))
+            rows = self._catalog_rows(conn, key)
+        if self.background and rows:
+            self._refresh_in_background(key)  # Responde de una con lo guardado.
+        else:
+            self.refresh_catalogs(key)
+            with self.db.transaction() as conn:
+                rows = self._catalog_rows(conn, key)
+        grouped = self._labelled(rows)
         return {"catalogs": grouped, "fixed": {"tipo": list(TYPES), "metodo": list(METHODS), "cliente": ["", "CREAR"],
                 "tipo_contacto": list(CONTACT_TYPES), "tipo_identificacion": list(ID_TYPES),
                 "tipo_persona": list(PERSON_TYPES), "responsabilidad": list(REGIMES)}}
