@@ -268,7 +268,7 @@ class UsersHTTPTests(TestCase):
         status, _, raw = self.request('GET', '/api/auth/me', cookie=cookie)
         self.assertEqual(json.loads(raw)['user']['role'], 'contabilidad')
         status, headers, _ = self.request('GET', '/usuarios', cookie=cookie)
-        self.assertEqual((status, headers['Location']), (303, '/resumen'))
+        self.assertEqual((status, headers['Location']), (303, '/inicio'))
         self.assertEqual(self.request('GET', '/api/users', cookie=cookie)[0], 403)
         status, data = self.create(cookie, csrf, {'name': 'Nueva', 'email': 'nueva@avanzarsoluciones.com', 'role': 'administrador'})
         self.assertEqual(status, 403)

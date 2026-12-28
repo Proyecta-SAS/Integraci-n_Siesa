@@ -199,7 +199,7 @@
     if (siesaBetaPage) { expanded = true; syncGroup(); }
     else if (!siesaPage) { expanded = false; syncGroup(); }
     if (route.id === "historico") window.dispatchEvent(new Event("siesa:history"));
-    home.classList.toggle("item-lateral--activo", route.id === "resumen");
+    if (home) home.classList.toggle("item-lateral--activo", route.id === "resumen");
     groupButton.classList.toggle("item-lateral--activo", (siesaPage && route.id !== "resumen") || siesaBetaPage);
     for (const link of pageLinks) {
       const current = link.dataset.page === route.id && (route.id === "alegra"

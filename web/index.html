@@ -39,10 +39,6 @@
 <button class="item-lateral alegra-grupo__boton" type="button" aria-expanded="false" aria-controls="alegraMenu-antiguo" data-company="antiguo" title="Alegra Antiguo"><span class="item-lateral__ico"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 9 9-6 9 6M4 10h16M5 19h14M3 21h18M7 10v9m5-9v9m5-9v9"/></svg></span><span class="item-lateral__txt">Alegra Antiguo</span><span class="grupo-lateral__chevron"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></button>
 <div class="grupo-lateral__menu" id="alegraMenu-antiguo" hidden><div class="grupo-lateral__lista"><a class="subitem-lateral" href="/alegra/antiguo/pagos" data-page="alegra-pagos" data-company="antiguo"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18 M9 3v18 M9 15h12"/></svg><span>Subir pagos</span></a><a class="subitem-lateral" href="/alegra/antiguo/registrados" data-page="alegra-registrados" data-company="antiguo"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6 M3 3v6h6 M12 7v5l3 2"/></svg><span>Pagos registrados</span></a><a class="subitem-lateral" href="/alegra/antiguo/informe" data-page="alegra-informe" data-company="antiguo"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10 M10 20V4 M16 20v-7 M22 20H2"/></svg><span>Informe</span></a></div></div></div>
         <span class="lateral__seccion" id="siesaSection">Siesa</span>
-        <a class="item-lateral" id="backButton" href="/resumen" data-page="resumen" title="Resumen operativo">
-          <span class="item-lateral__ico"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h6V4H4Z M14 20h6v-9h-6Z M4 20h6v-3H4Z M14 7h6V4h-6Z"/></svg></span>
-          <span class="item-lateral__txt">Resumen</span>
-        </a>
         <div class="grupo-lateral grupo-lateral--abierto" id="alianzaMenuGroup">
           <button class="activator-button item-lateral" id="alianzaMenuButton" type="button" data-company="Siesa Alianza" data-activator="alianza" data-enabled="true" aria-expanded="true" aria-controls="alianzaSubmenu" title="Siesa Alianza">
             <span class="item-lateral__ico"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4Z M8 15v-4 M12 15V7 M16 15v-6"/></svg></span>
@@ -437,12 +433,12 @@
 <p class="users-message" id="usersAccessMessage" role="status"></p>
 <div class="acciones"><button class="boton boton--plano" type="button" id="usersAccessCancel">Cancelar</button><button class="boton boton--primario" type="submit" id="usersAccessSave">Guardar permisos</button></div></form></dialog>
 <dialog id="alegraConfirmDialog" class="alegra-dialog" aria-labelledby="alegraConfirmTitle"><h2 id="alegraConfirmTitle">Confirmar activación</h2><p id="alegraConfirmMessage"></p><p class="campo__nota">La cuenta quedará bloqueada durante 15 minutos.</p><div class="acciones"><button class="boton boton--plano" type="button" id="alegraCancel">Cancelar</button><button class="boton boton--primario" type="button" id="alegraConfirm">Sí, activar</button></div></dialog>
-    <script src="/session.js?v=20261223-permisos"></script>
+    <script src="/session.js?v=20261228-sinresumen"></script>
     <script src="/app.js?v=20261112-login"></script>
     <script src="/history.js?v=20261112-login"></script>
     <script src="/users.js?v=20261223-permisos"></script>
-    <script src="/alegra_pagos.js?v=20261228-beta"></script>
-    <script src="/navigation.js?v=20261228-beta"></script>
+    <script src="/alegra_pagos.js?v=20261228-sinresumen"></script>
+    <script src="/navigation.js?v=20261228-sinresumen"></script>
 
   </body>
 </html>

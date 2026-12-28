@@ -321,7 +321,7 @@ class SSOLogin:
     def destination_url(self, destination: str) -> str:
         if destination == "portal" and self.config.portal_return_url:
             return self.config.portal_return_url
-        return "/resumen"
+        return "/inicio"
 
 
 def frame_ancestors() -> str:

@@ -15,7 +15,7 @@
     auth.user = data.user;
     const allowed = new Set(data.user.companies || []);
     const siesa = allowed.has('siesa_alianza');
-    for (const selector of ['#siesaSection', '#backButton', '#alianzaMenuGroup']) document.querySelector(selector).hidden = !siesa;
+    for (const node of document.querySelectorAll('#siesaSection, #alianzaMenuGroup, [data-desactivada]')) node.hidden = !siesa;
     let alegraVisible = 0;
     document.querySelectorAll('[data-alegra-group]').forEach(group => {
       group.hidden = !allowed.has(group.dataset.alegraGroup);

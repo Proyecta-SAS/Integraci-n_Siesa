@@ -27,7 +27,7 @@
       form.elements.password.value = '';
       const next = new URLSearchParams(location.search).get('next');
       const allowed = ['/resumen', '/resultados', '/pagos', '/integracion', '/historico', '/alegra', '/configuracion'];
-      location.assign(allowed.includes(next) ? next : '/resumen');
+      location.assign(allowed.includes(next) ? next : '/inicio');
     } catch (failure) {
       error.textContent = failure.message || 'No se pudo conectar. Intenta nuevamente.';
       error.hidden = false;
