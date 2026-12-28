@@ -240,23 +240,52 @@
   }
 
   // Panel «Filas por corregir», debajo de la hoja: qué le falta a cada fila y un clic para ir a ella.
+  // A qué columna lleva cada aviso (para ir directo a la celda que hay que corregir).
+  const plain = text => String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  function issueColumn(issue) {
+    const text = plain(issue);
+    if (text.includes('ingreso') || text.includes('egreso') || text.includes('tipo de transaccion')) return COLUMNS.findIndex(c => c.key === 'tipo');
+    if (text.includes('tercero')) return COLUMNS.findIndex(c => c.key === 'contacto');
+    const byLength = COLUMNS.map((column, index) => ({ index, label: plain(column.label) })).sort((x, y) => y.label.length - x.label.length);
+    const found = byLength.find(column => text.includes(column.label));
+    if (found) return found.index;
+    if (text.includes('metodo')) return COLUMNS.findIndex(c => c.key === 'metodo');
+    return -1;
+  }
+  function rowIssues(row, info) {
+    if (info.tone === 'aviso') return row.issues.length ? row.issues : ['Revisa los datos de la fila.'];
+    if (info.tone === 'error') return [row.error, ...row.issues].filter(Boolean);
+    return [info.detail];
+  }
+
+  // Panel «Filas por corregir»: cada fila con sus avisos como ítems; clic en un ítem lleva a esa celda.
   function renderNotices() {
     const panel = $('#pagosAvisos');
     if (!panel) return;
     const items = [];
+    let total = 0;
     state.rows.forEach((row, index) => {
       const info = rowState(row);
       if (!info || !['aviso', 'error', 'revisar'].includes(info.tone) || hidden(row)) return;
-      const go = el('button', { class: 'pagos-avisos__ir', type: 'button', title: 'Ir a la fila', onclick: () => { select(index, 0); } },
-        el('span', { class: `pagos-avisos__fila pagos-avisos__fila--${info.tone}`, text: `Fila ${index + 1}` }),
+      const issues = rowIssues(row, info);
+      total += issues.length;
+      const head = el('div', { class: 'pagos-avisos__cabeza-fila' },
+        el('button', { class: `pagos-avisos__fila pagos-avisos__fila--${info.tone}`, type: 'button', title: 'Ir a la fila', text: `Fila ${index + 1}`, onclick: () => select(index, 0) }),
         el('span', { class: 'pagos-avisos__estado', text: info.label }),
-        el('span', { class: 'pagos-avisos__detalle', text: info.detail || 'Revisa los datos de la fila.' }));
-      const li = el('li', { 'data-key': row.key, class: grid.ar === index ? 'pagos-avisos__item pagos-avisos__item--activa' : 'pagos-avisos__item' }, go);
-      if (info.tone === 'revisar' && state.canSend) li.append(el('button', { class: 'boton boton--plano boton--sm', type: 'button', text: 'Revisar', onclick: () => openReview(row) }));
-      items.push(li);
+        el('span', { class: 'pagos-avisos__cuenta', text: `${issues.length} ${issues.length === 1 ? 'aviso' : 'avisos'}` }));
+      if (info.tone === 'revisar' && state.canSend) head.append(el('button', { class: 'boton boton--plano boton--sm', type: 'button', text: 'Revisar', onclick: () => openReview(row) }));
+      const chips = el('div', { class: 'pagos-avisos__chips' });
+      for (const issue of issues) {
+        const column = issueColumn(issue);
+        chips.append(el('button', { class: `pagos-aviso pagos-aviso--${info.tone}`, type: 'button',
+          title: column >= 0 ? `Ir a «${COLUMNS[column].label}» de la fila ${index + 1}` : `Ir a la fila ${index + 1}`,
+          onclick: () => select(index, Math.max(0, column)) }, el('span', { class: 'pagos-aviso__punto', 'aria-hidden': 'true' }), el('span', { text: issue })));
+      }
+      items.push(el('li', { 'data-key': row.key, class: grid.ar === index ? 'pagos-avisos__item pagos-avisos__item--activa' : 'pagos-avisos__item' }, head, chips));
     });
     panel.hidden = !items.length;
     $('#pagosAvisosTitulo').textContent = `${items.length} ${items.length === 1 ? 'fila por corregir' : 'filas por corregir'}`;
+    $('#pagosAvisosConteo').textContent = `${total} ${total === 1 ? 'aviso' : 'avisos'}`;
     $('#pagosAvisosLista').replaceChildren(...items);
   }
 

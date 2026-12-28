@@ -190,16 +190,11 @@
 .app-ui .pagos-avisos__ayuda{font-size:.8rem;color:var(--txt-3)}
 .app-ui .pagos-avisos__lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:248px;overflow-y:auto}
 .app-ui .pagos-avisos__item{display:flex;align-items:center;gap:8px}
-.app-ui .pagos-avisos__ir{flex:1;display:grid;grid-template-columns:72px 118px 1fr;align-items:center;gap:12px;min-width:0;padding:8px 12px;border:1px solid var(--borde);border-radius:var(--r-md);background:var(--surface-2);color:var(--txt-1);font:inherit;font-size:.85rem;text-align:left;cursor:pointer}
-.app-ui .pagos-avisos__ir:hover{border-color:var(--borde-md);background:var(--surface)}
-.app-ui .pagos-avisos__item--activa .pagos-avisos__ir{border-color:#217346;box-shadow:0 0 0 1px #217346;background:var(--surface)}
 .app-ui .pagos-avisos__fila{justify-self:start;padding:2px 9px;border-radius:999px;font-weight:700;font-size:.75rem;font-variant-numeric:tabular-nums}
 .app-ui .pagos-avisos__fila--aviso{background:#fef3c7;color:#92400e}
 .app-ui .pagos-avisos__fila--error{background:#fee2e2;color:#991b1b}
 .app-ui .pagos-avisos__fila--revisar{background:#ffedd5;color:#9a3412}
 .app-ui .pagos-avisos__estado{font-weight:600;color:var(--txt-2);white-space:nowrap}
-.app-ui .pagos-avisos__detalle{color:var(--txt-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@media (max-width:720px){.app-ui .pagos-avisos__ir{grid-template-columns:64px 1fr}.app-ui .pagos-avisos__estado{display:none}}
 /* Estética de la hoja: más aire, filas tipo cebra y encabezado limpio */
 .app-ui .hoja{font-size:.86rem}
 .app-ui .hoja td{height:34px;border-bottom-color:color-mix(in srgb,var(--borde) 65%,transparent);border-right-color:color-mix(in srgb,var(--borde) 55%,transparent)}
@@ -222,3 +217,18 @@
 .app-ui .pagos-resumen{gap:12px 0}
 .app-ui .pagos-resumen > div{padding:0 30px;border-left:1px solid var(--borde)}
 .app-ui .pagos-resumen > div:first-child{padding-left:0;border-left:0}
+
+/* Avisos como ítems: cada fila con sus avisos en etiquetas; clic lleva a la celda */
+.app-ui .pagos-avisos__conteo{padding:2px 9px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:.72rem;font-weight:700}
+.app-ui .pagos-avisos__lista{gap:10px;max-height:320px}
+.app-ui .pagos-avisos__item{display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:10px 12px;border:1px solid var(--borde);border-radius:12px;background:var(--surface)}
+.app-ui .pagos-avisos__item--activa{border-color:#217346;box-shadow:0 0 0 1px #217346}
+.app-ui .pagos-avisos__cabeza-fila{display:flex;align-items:center;gap:10px}
+.app-ui .pagos-avisos__fila{border:0;cursor:pointer;font:inherit;font-weight:700;font-size:.75rem}
+.app-ui .pagos-avisos__cuenta{margin-left:auto;font-size:.75rem;color:var(--txt-3)}
+.app-ui .pagos-avisos__chips{display:flex;flex-wrap:wrap;gap:6px}
+.app-ui .pagos-aviso{display:inline-flex;align-items:center;gap:7px;max-width:100%;padding:5px 11px;border:1px solid #fde68a;border-radius:8px;background:#fffbeb;color:#78350f;font:inherit;font-size:.8rem;line-height:1.3;text-align:left;cursor:pointer;transition:background .15s,border-color .15s,transform .15s}
+.app-ui .pagos-aviso:hover{background:#fef3c7;border-color:#f59e0b;transform:translateY(-1px)}
+.app-ui .pagos-aviso__punto{flex:none;width:7px;height:7px;border-radius:50%;background:#f59e0b}
+.app-ui .pagos-aviso--error{border-color:#fecaca;background:#fef2f2;color:#7f1d1d}.app-ui .pagos-aviso--error .pagos-aviso__punto{background:#ef4444}
+.app-ui .pagos-aviso--revisar{border-color:#fed7aa;background:#fff7ed;color:#7c2d12}.app-ui .pagos-aviso--revisar .pagos-aviso__punto{background:#f97316}
