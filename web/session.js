@@ -30,6 +30,7 @@
   document.querySelector('#logoutButton').addEventListener('click', async event => {
     const button = event.currentTarget;
     button.disabled = true;
+    try { Object.keys(sessionStorage).filter(key => key.startsWith('pagosHoja:')).forEach(key => sessionStorage.removeItem(key)); } catch { /* sin acceso */ }
     try {
       await auth.ready;
       const response = await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRF-Token': auth.csrf } });

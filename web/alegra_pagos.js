@@ -80,6 +80,9 @@
     if (!force && cached && Date.now() - cached.loadedAt < 600000) return cached;
     const data = await api(company, 'catalogos');
     data.loadedAt = Date.now();
+    return applyCatalogs(company, data);
+  }
+  function applyCatalogs(company, data) {
     state.catalogs[company] = data;
     const holder = $('#pagosDatalists');
     holder.querySelectorAll(`[data-company="${company}"]`).forEach(node => node.remove());
@@ -331,17 +334,38 @@
     return { key: key || view.id, ...view, data: { ...view.data } };
   }
 
+  // Copia de la última tabla por pestaña (sessionStorage: se borra al cerrarla) para mostrarla al instante.
+  const snapshotKey = company => `pagosHoja:${company}`;
+  function readSnapshot(company) {
+    try { return JSON.parse(sessionStorage.getItem(snapshotKey(company)) || 'null'); } catch { return null; }
+  }
+  function writeSnapshot(company, catalogs, data) {
+    try { sessionStorage.setItem(snapshotKey(company), JSON.stringify({ catalogs, data })); } catch { /* sin espacio: se carga normal */ }
+  }
+
   async function loadRows() {
     const company = state.company;
+    const snapshot = !state.rows.some(row => row.id) && readSnapshot(company);
+    if (snapshot) {
+      if (!state.catalogs[company]) applyCatalogs(company, { ...snapshot.catalogs, loadedAt: 0 });
+      showRows(company, state.catalogs[company], snapshot.data, true);
+    }
     const [catalogs, data] = await Promise.all([loadCatalogs(company), api(company, 'filas')]);
     if (company !== state.company) return;
+    writeSnapshot(company, catalogs, data);
+    showRows(company, catalogs, data, false);
+  }
+
+  function showRows(company, catalogs, data, cached) {
     state.canSend = data.can_send;
     state.configured = data.configured;
     state.simulated = data.simulated;
     state.reason = data.reason || '';
     state.job = data.job;
+    // Lo que la persona alcanzó a escribir mientras llegaban los datos no se pierde.
     const local = state.rows.filter(row => !row.id && hasData(row));
-    state.rows = [...data.rows.map(view => adopt(view)), ...local];
+    const edited = new Map(state.rows.filter(row => row.id && state.dirty.has(row.key)).map(row => [row.id, row]));
+    state.rows = [...data.rows.map(view => edited.get(view.id) || adopt(view)), ...local];
     renderHead();
     renderRows();
     const empty = !catalogs.catalogs.concepto.length && state.company !== 'siesa';
@@ -350,6 +374,7 @@
       : !state.configured ? `Puedes digitar los pagos. El envío a ${target()} se habilita cuando se configure en el servidor${state.reason ? `: ${state.reason}` : '.'}`
       : state.simulated ? `Vista local: el envío es simulado y no registra nada en ${target()}.` : '';
     say($('#pagosMensaje'), message, false);
+    if (cached) return;
     if (data.job && data.job.running) watchJob();
     // Si los contactos de esta empresa se están cargando (por ejemplo, tras recargar), muestra el avance.
     showCatalogJob();

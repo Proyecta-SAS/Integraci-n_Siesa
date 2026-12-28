@@ -320,6 +320,29 @@ class PagosTests(TestCase):
         self.assertEqual((november['desde'], november['hasta'], november['cards']['count']), ('2026-11-01', '2026-11-30', 1))
         self.assertEqual(self.pagos.registered('lidera', {'tipo': 'out'})['total'], 1)
 
+    def test_opening_the_sheet_does_not_wait_for_alegra(self):
+        release, started = threading.Event(), threading.Event()
+
+        class SlowApi(SimulatedAlegra):
+            simulated = False
+
+            def catalogs(self):
+                started.set()
+                release.wait(5)
+                return {'cuenta_bancaria': [('BANCO NUEVO', '77')], 'concepto': [('1 ACTIVO', '5001')], 'centro_costos': []}
+
+        api = SlowApi()
+        pagos = AlegraPagos(self.db, api_factory=lambda key: api, clock=lambda: self.now, background=True)
+        before = [item['name'] for item in pagos.catalogs('lidera')['catalogs']['cuenta_bancaria']]
+        self.assertTrue(started.wait(2))  # Alegra se consulta por detrás...
+        self.assertNotIn('BANCO NUEVO', before)  # ...y la hoja respondió con lo guardado sin esperarla.
+        release.set()
+        for _ in range(50):
+            if not pagos._refreshing:
+                break
+            threading.Event().wait(0.05)
+        self.assertEqual([item['name'] for item in pagos.catalogs('lidera')['catalogs']['cuenta_bancaria']], ['BANCO NUEVO'])
+
     def test_alegra_accounts_refresh_by_themselves(self):
         class RealApi(SimulatedAlegra):
             simulated = False

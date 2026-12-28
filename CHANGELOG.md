@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.4 - 2026-12-28
+
+- La hoja «Subir pagos» carga de una: muestra la última tabla guardada en la pestaña mientras llegan los datos frescos.
+- Los catálogos de Alegra se actualizan por detrás; abrir la hoja ya no espera a Alegra.
+
 ## 0.7.3 - 2026-12-28
 
 - «Filas por corregir» muestra cada aviso como un ítem; al hacer clic lleva a la celda que hay que corregir.
