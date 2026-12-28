@@ -1,8 +1,8 @@
 /* Módulo de pagos Alegra: hoja «Subir pagos», «Pagos registrados», «Informe» e «Inicio».
    El servidor valida sesión, CSRF, rol y empresa en cada solicitud; aquí solo se muestra. */
 (() => {
-  const LABELS = { antiguo: 'Alegra Antiguo', lidera: 'Alegra Lidera', alianza: 'Alegra Alianza', prosperar: 'Alegra Prosperar' };
-  const COLUMNS = [
+  const LABELS = { antiguo: 'Alegra Antiguo', lidera: 'Alegra Lidera', alianza: 'Alegra Alianza', prosperar: 'Alegra Prosperar', siesa: 'Siesa Alianza' };
+  const ALL_COLUMNS = [
     { key: 'cuenta_bancaria', label: 'Cuenta bancaria', list: 'cuenta_bancaria', width: 190 },
     { key: 'fecha', label: 'Fecha', width: 120, placeholder: 'AAAA-MM-DD' },
     { key: 'contacto', label: 'Contacto', list: 'contacto', width: 230 },
@@ -25,6 +25,9 @@
     { key: 'municipio', label: 'Municipio / Departamento', list: 'municipio', width: 210, nuevo: true },
     { key: 'direccion', label: 'Dirección', width: 200, nuevo: true },
   ];
+  // «Subir pagos Beta» de Siesa usa solo las 11 columnas del pago (Siesa no crea contactos).
+  let COLUMNS = ALL_COLUMNS;
+  const target = () => state.company === 'siesa' ? 'Siesa' : 'Alegra';
   const STATUS = { borrador: '', enviando: 'Enviando…', error: 'Rechazado por Alegra', revisar: 'Por revisar' };
   const $ = selector => document.querySelector(selector);
   const moneyFormat = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', minimumFractionDigits: 0, maximumFractionDigits: 2 });
@@ -108,39 +111,46 @@
   function renderHead() {
     const thead = $('#pagosHoja thead');
     const pagoCols = COLUMNS.filter(column => !column.nuevo).length;
-    const letters = el('tr', { class: 'hoja__letras' }, el('th', { class: 'hoja__num hoja__esquina', rowspan: '3' }));
-    COLUMNS.forEach((column, index) => letters.append(el('th', { class: 'hoja__letra', 'data-col': String(index), style: widthStyle(column), text: letter(index) })));
-    letters.append(el('th', { class: 'hoja__letra hoja__estado' }), el('th', { class: 'hoja__letra hoja__acciones' }));
+    // Encabezado limpio: etiquetas de grupo y nombres de columna (el nombre selecciona la columna, como la letra en Excel).
     const groups = el('tr', { class: 'hoja__grupos' },
-      el('th', { colspan: String(pagoCols), text: 'Pago' }),
-      el('th', { class: 'hoja__nuevo', colspan: String(COLUMNS.length - pagoCols), text: 'Contacto nuevo · solo si en «Cliente» escribes CREAR' }),
-      el('th', { class: 'hoja__estado', rowspan: '2', text: 'Estado' }),
+      el('th', { class: 'hoja__num hoja__esquina', rowspan: '2', title: 'Número de fila y estado', text: 'Estado' }),
+      el('th', { class: 'hoja__grupo', colspan: String(pagoCols) }, el('span', { class: 'hoja__grupo-etiqueta', text: 'Pago' })),
+      COLUMNS.length > pagoCols ? el('th', { class: 'hoja__grupo hoja__nuevo', colspan: String(COLUMNS.length - pagoCols) },
+        el('span', { class: 'hoja__grupo-etiqueta hoja__grupo-etiqueta--nuevo', text: 'Contacto nuevo · solo si en «Cliente» escribes CREAR' })) : null,
       el('th', { class: 'hoja__acciones', rowspan: '2' }));
     const names = el('tr', { class: 'hoja__nombres' });
-    for (const column of COLUMNS) names.append(el('th', { class: column.nuevo ? 'hoja__nuevo' : '', title: column.label, text: column.label }));
-    thead.replaceChildren(letters, groups, names);
+    COLUMNS.forEach((column, index) => names.append(el('th', { class: `hoja__letra${column.nuevo ? ' hoja__nuevo' : ''}`, 'data-col': String(index),
+      style: widthStyle(column), title: `${letter(index)} · ${column.label}`, text: column.label })));
+    thead.replaceChildren(groups, names);
     // Ancho fijo por columna (como Excel): lo que se escribe no agranda la celda.
-    $('#pagosHoja').style.width = `${COLUMNS.reduce((total, column) => total + column.width, 0) + 46 + 260 + 48}px`;
+    $('#pagosHoja').style.width = `${COLUMNS.reduce((total, column) => total + column.width, 0) + 78 + 48}px`;
   }
 
-  function statusCell(row) {
-    const td = el('td', { class: 'hoja__estado' });
-    const cell = el('div', { class: 'hoja__estado-caja' });
-    td.append(cell);
-    const add = (pill, tone, detail) => {
-      cell.append(el('span', { class: `pildora${tone ? ` pildora--${tone}` : ''}`, text: pill }));
-      if (detail) cell.append(el('small', { text: detail }));
-      td.title = [pill, detail].filter(Boolean).join(': ');
-    };
-    if (row.status === 'revisar') {
-      add('Por revisar', 'pendiente', row.error);
-      if (state.canSend) cell.append(el('button', { class: 'boton boton--plano boton--sm', type: 'button', text: 'Revisar', onclick: () => openReview(row) }));
-    } else if (row.status === 'enviando') add('Enviando…', 'info');
-    else if (!row.id) { if (hasData(row)) add('Sin guardar', ''); }
-    else if (row.status === 'error') add(STATUS.error, 'novedad', [row.error, ...row.issues].filter(Boolean).join(' · '));
-    else if (row.ready) add('Lista', 'ok', money(row.total));
-    else add('Con avisos', 'pendiente', row.issues.join(' · '));
-    if (row.contact_created && row.status !== 'revisar') td.title += ' · Contacto ya creado en Alegra';
+  // Estado de la fila: va en la columna del número (pegada a la izquierda), siempre visible.
+  const STATE_ICON = {
+    ok: '<path d="M20 6 9 17l-5-5"/>',
+    aviso: '<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>',
+    error: '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/>',
+    revisar: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>',
+    espera: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  };
+  function rowState(row) {
+    if (row.status === 'revisar') return { tone: 'revisar', label: 'Por revisar', detail: row.error || `Confirma en ${target()} si el pago quedó registrado.` };
+    if (row.status === 'enviando') return { tone: 'espera', label: 'Enviando…', detail: '' };
+    if (!row.id) return hasData(row) ? { tone: 'espera', label: 'Guardando…', detail: '' } : null;
+    if (row.status === 'error') return { tone: 'error', label: `Rechazado por ${target()}`, detail: [row.error, ...row.issues].filter(Boolean).join(' · ') };
+    if (row.ready) return { tone: 'ok', label: 'Lista', detail: money(row.total) };
+    return { tone: 'aviso', label: 'Con avisos', detail: row.issues.join(' · ') };
+  }
+  function numCell(row, index) {
+    const info = rowState(row);
+    const td = el('td', { class: `hoja__num${info ? ` hoja__num--${info.tone}` : ''}` }, el('span', { class: 'hoja__num-n', text: String(index + 1) }));
+    if (info) {
+      const icon = el('span', { class: `hoja__ico hoja__ico--${info.tone}`, role: 'img', 'aria-label': info.label });
+      icon.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${STATE_ICON[info.tone]}</svg>`;
+      td.append(icon);
+      td.title = [info.label, info.detail].filter(Boolean).join(': ') + (row.contact_created && row.status !== 'revisar' ? ' · Contacto ya creado en Alegra' : '');
+    }
     return td;
   }
 
@@ -150,7 +160,7 @@
 
   function renderRow(row, index) {
     const tr = el('tr', { 'data-key': row.key, 'data-row': String(index), class: rowClass(row) });
-    tr.append(el('td', { class: 'hoja__num', text: String(index + 1) }));
+    tr.append(numCell(row, index));
     const creating = (row.data.cliente || '').toUpperCase() === 'CREAR';
     COLUMNS.forEach((column, columnIndex) => {
       const input = el('input', { type: 'text', value: row.data[column.key] || '', list: listId(state.company, column),
@@ -160,7 +170,6 @@
       tr.append(el('td', { 'data-col': String(columnIndex), style: widthStyle(column),
         class: column.nuevo ? `hoja__nuevo${creating ? '' : ' hoja__nuevo--apagado'}` : '' }, input));
     });
-    tr.append(statusCell(row));
     const actions = el('td', { class: 'hoja__acciones' });
     if (hasData(row)) {
       const remove = el('button', { class: 'boton-icono hoja__borrar', type: 'button', title: 'Eliminar fila', 'aria-label': `Eliminar fila ${index + 1}`, disabled: locked(row), text: '×' });
@@ -209,9 +218,10 @@
     const index = state.rows.indexOf(row);
     const fresh = renderRow(row, index);
     tr.className = fresh.className;
-    const [status, actions] = [fresh.children[COLUMNS.length + 1], fresh.children[COLUMNS.length + 2]];
-    tr.children[COLUMNS.length + 2].replaceWith(actions);
-    tr.children[COLUMNS.length + 1].replaceWith(status);
+    tr.children[COLUMNS.length + 1].replaceWith(fresh.children[COLUMNS.length + 1]);
+    const num = tr.firstElementChild, freshNum = fresh.firstElementChild, selected = num.classList.contains('hoja__num--sel');
+    num.className = freshNum.className; num.classList.toggle('hoja__num--sel', selected);
+    num.title = freshNum.title; num.replaceChildren(...freshNum.childNodes);
     COLUMNS.forEach((column, columnIndex) => {
       const cell = tr.children[columnIndex + 1], input = cell.firstElementChild, value = row.data[column.key] || '';
       cell.className = fresh.children[columnIndex + 1].className;
@@ -219,16 +229,40 @@
       if (!(grid.editing && input === document.activeElement) && input.value !== value) input.value = value;
     });
     paint();
+    renderNotices();
     return true;
   }
 
+  // Panel «Filas por corregir», debajo de la hoja: qué le falta a cada fila y un clic para ir a ella.
+  function renderNotices() {
+    const panel = $('#pagosAvisos');
+    if (!panel) return;
+    const items = [];
+    state.rows.forEach((row, index) => {
+      const info = rowState(row);
+      if (!info || !['aviso', 'error', 'revisar'].includes(info.tone) || hidden(row)) return;
+      const go = el('button', { class: 'pagos-avisos__ir', type: 'button', title: 'Ir a la fila', onclick: () => { select(index, 0); } },
+        el('span', { class: `pagos-avisos__fila pagos-avisos__fila--${info.tone}`, text: `Fila ${index + 1}` }),
+        el('span', { class: 'pagos-avisos__estado', text: info.label }),
+        el('span', { class: 'pagos-avisos__detalle', text: info.detail || 'Revisa los datos de la fila.' }));
+      const li = el('li', { 'data-key': row.key, class: grid.ar === index ? 'pagos-avisos__item pagos-avisos__item--activa' : 'pagos-avisos__item' }, go);
+      if (info.tone === 'revisar' && state.canSend) li.append(el('button', { class: 'boton boton--plano boton--sm', type: 'button', text: 'Revisar', onclick: () => openReview(row) }));
+      items.push(li);
+    });
+    panel.hidden = !items.length;
+    $('#pagosAvisosTitulo').textContent = `${items.length} ${items.length === 1 ? 'fila por corregir' : 'filas por corregir'}`;
+    $('#pagosAvisosLista').replaceChildren(...items);
+  }
+
   function renderSummary() {
+    renderNotices();
     const ready = state.rows.filter(row => row.ready);
     const sum = kind => ready.filter(row => row.data.tipo === kind).reduce((total, row) => total + Number(row.total || 0), 0);
     $('#pagosFilas').textContent = String(state.rows.filter(hasData).length);
     $('#pagosListas').textContent = String(ready.length);
     $('#pagosIngresos').textContent = money(sum('Ingreso'));
     $('#pagosEgresos').textContent = money(sum('Egreso'));
+    $('#pagosConexionEtiqueta').textContent = `Conexión ${target()}`;
     const pill = $('#pagosConexion');
     pill.className = 'pildora ' + (state.simulated ? 'pildora--info' : state.configured ? 'pildora--ok' : 'pildora--pendiente');
     pill.textContent = state.simulated ? 'Simulada (no envía)' : state.configured ? 'Conectada' : 'Pendiente de credenciales';
@@ -241,18 +275,20 @@
     });
     // Con conexión real, Alegra es la fuente oficial; la hoja queda solo mientras no haya credenciales.
     $('#pagosImportarBoton').hidden = !state.canSend || (state.configured && !state.simulated);
+    // En Siesa los catálogos salen de Alegra Alianza: no se agregan ni se actualizan desde aquí.
+    if (state.company === 'siesa') ['#pagosCuentaBoton', '#pagosAlegraBoton', '#pagosImportarBoton'].forEach(id => { $(id).hidden = true; });
     const send = $('#pagosEnviarBoton');
     const running = Boolean(state.job && state.job.running);
     send.disabled = !state.configured || !ready.length || running || state.saving || state.dirty.size > 0;
-    $('#pagosEnviarTexto').textContent = running ? 'Enviando…' : !state.configured ? 'Conexión con Alegra pendiente' : ready.length ? `Enviar ${ready.length} ${ready.length === 1 ? 'pago' : 'pagos'} a Alegra` : 'Enviar a Alegra';
+    $('#pagosEnviarTexto').textContent = running ? 'Enviando…' : !state.configured ? `Conexión con ${target()} pendiente` : ready.length ? `Enviar ${ready.length} ${ready.length === 1 ? 'pago' : 'pagos'} a ${target()}` : `Enviar a ${target()}`;
     // Barra de envío (abajo de la hoja): qué se va a enviar y por qué el botón está apagado.
     const pending = state.rows.filter(row => hasData(row) && !row.ready && row.status !== 'revisar').length;
-    $('#pagosEnvioTitulo').textContent = running ? 'Enviando pagos a Alegra…'
+    $('#pagosEnvioTitulo').textContent = running ? `Enviando pagos a ${target()}…`
       : ready.length ? `${ready.length} ${ready.length === 1 ? 'pago listo' : 'pagos listos'} para enviar` : 'Ningún pago listo para enviar';
-    $('#pagosEnvioDetalle').textContent = !state.configured ? (state.reason || 'Falta configurar la conexión con Alegra de esta empresa.')
+    $('#pagosEnvioDetalle').textContent = !state.configured ? (state.reason || `Falta configurar la conexión con ${target()} de esta empresa.`)
       : state.saving || state.dirty.size ? 'Guardando cambios… el botón se activa cuando termine.'
       : ready.length ? `Ingresos ${money(sum('Ingreso'))} · Egresos ${money(sum('Egreso'))}${pending ? ` · ${pending} ${pending === 1 ? 'fila con avisos no se envía' : 'filas con avisos no se envían'}` : ''}`
-      : pending ? `${pending} ${pending === 1 ? 'fila tiene' : 'filas tienen'} avisos: revisa la columna «Estado».` : 'Llena la hoja: cuando una fila diga «Lista», se puede enviar.';
+      : pending ? `${pending} ${pending === 1 ? 'fila tiene' : 'filas tienen'} avisos: mira «Filas por corregir», aquí arriba.` : 'Llena la hoja: cuando una fila diga «Lista», se puede enviar.';
     $('#pagosEnvioBarra').classList.toggle('pagos-envio--lista', Boolean(ready.length) && !send.disabled);
   }
 
@@ -273,11 +309,11 @@
     state.rows = [...data.rows.map(view => adopt(view)), ...local];
     renderHead();
     renderRows();
-    const empty = !catalogs.catalogs.concepto.length;
+    const empty = !catalogs.catalogs.concepto.length && state.company !== 'siesa';
     const message = empty
       ? (state.canSend ? 'Aún no hay catálogos para esta empresa: oprime «Actualizar catálogos desde la hoja» para traer cuentas, conceptos y contactos.' : 'Aún no hay catálogos para esta empresa. Pide a contabilidad que los actualice.')
-      : !state.configured ? 'Puedes digitar los pagos. El envío a Alegra se habilita cuando se configuren las credenciales de esta empresa.'
-      : state.simulated ? 'Vista local: el envío es simulado y no registra nada en Alegra.' : '';
+      : !state.configured ? `Puedes digitar los pagos. El envío a ${target()} se habilita cuando se configure en el servidor${state.reason ? `: ${state.reason}` : '.'}`
+      : state.simulated ? `Vista local: el envío es simulado y no registra nada en ${target()}.` : '';
     say($('#pagosMensaje'), message, false);
     if (data.job && data.job.running) watchJob();
     // Si los contactos de esta empresa se están cargando (por ejemplo, tras recargar), muestra el avance.
@@ -372,6 +408,8 @@
   function paint() {
     const body = $('#pagosHoja tbody');
     if (!body) return;
+    const activeKey = (state.rows[grid.ar] || {}).key;
+    document.querySelectorAll('#pagosAvisosLista li').forEach(li => li.classList.toggle('pagos-avisos__item--activa', li.dataset.key === activeKey));
     const { r1, r2, c1, c2 } = bounds();
     body.querySelectorAll('.hoja__sel, .hoja__activa').forEach(node => node.classList.remove('hoja__sel', 'hoja__activa'));
     body.querySelectorAll('.hoja__num--sel').forEach(node => node.classList.remove('hoja__num--sel'));
@@ -1187,9 +1225,13 @@
   // envío
   function openSend() {
     const ready = state.rows.filter(row => row.ready);
-    const withIssues = state.rows.filter(row => !row.ready && row.status !== 'revisar').length;
+    const withIssues = state.rows.filter(row => hasData(row) && !row.ready && row.status !== 'revisar').length;
     const sum = kind => ready.filter(row => row.data.tipo === kind).reduce((total, row) => total + Number(row.total || 0), 0);
-    $('#pagosEnviarResumen').textContent = `Se enviarán ${ready.length} ${ready.length === 1 ? 'pago' : 'pagos'} a ${LABELS[state.company]}: `
+    $('#pagosEnviarTitulo').textContent = `Enviar pagos a ${target()}`;
+    $('#pagosEnviarNota').textContent = state.company === 'siesa'
+      ? 'Las filas con avisos no se envían. Lo que Siesa confirme sale de la hoja y queda en «Pagos registrados» de Siesa Alianza.'
+      : 'Las filas con avisos no se envían. Lo que Alegra confirme sale de la hoja y queda en «Pagos registrados».';
+    $('#pagosEnviarResumen').textContent = `${ready.length === 1 ? 'Se enviará 1 pago' : `Se enviarán ${ready.length} pagos`} a ${LABELS[state.company]}: `
       + `ingresos ${money(sum('Ingreso'))} y egresos ${money(sum('Egreso'))}.`
       + (withIssues ? ` ${withIssues} ${withIssues === 1 ? 'fila con avisos se queda' : 'filas con avisos se quedan'} sin enviar.` : '')
       + (state.simulated ? ' Vista local: el envío es simulado.' : '');
@@ -1220,7 +1262,7 @@
     $('#pagosProgresoBarra').max = job.total || 1;
     $('#pagosProgresoBarra').value = job.done || 0;
     $('#pagosProgresoTexto').textContent = job.running
-      ? `Enviando a Alegra: ${job.done} de ${job.total}…`
+      ? `Enviando a ${target()}: ${job.done} de ${job.total}…`
       : `Envío terminado: ${job.ok} registrados, ${job.errors} rechazados y ${job.review} por revisar.`;
   }
 
@@ -1236,9 +1278,10 @@
         if (job.running) { state.polling = setTimeout(tick, 1500); return; }
         state.rows = state.rows.filter(row => !row.id);
         await loadRows();
-        say($('#pagosMensaje'), `Envío terminado: ${job.ok} ${job.ok === 1 ? 'pago registrado' : 'pagos registrados'} en Alegra`
+        if (job.error) { say($('#pagosMensaje'), job.error, true); return; }
+        say($('#pagosMensaje'), `Envío terminado: ${job.ok} ${job.ok === 1 ? 'pago registrado' : 'pagos registrados'} en ${target()}`
           + (job.errors ? `, ${job.errors} rechazados (corrígelos y vuelve a enviar)` : '')
-          + (job.review ? `, ${job.review} por revisar en Alegra` : '') + '.', Boolean(job.errors || job.review));
+          + (job.review ? `, ${job.review} por revisar en ${target()}` : '') + '.', Boolean(job.errors || job.review));
       } catch (error) {
         state.polling = setTimeout(tick, 4000);
       }
@@ -1514,11 +1557,14 @@
 
   // ------------------------------------------------------------- enrutamiento
   function onPage() {
-    const match = location.pathname.match(/^\/alegra\/(antiguo|lidera|alianza|prosperar)\/(pagos|registrados|informe)$/);
+    const match = location.pathname === '/siesa/alianza/beta' ? [null, 'siesa', 'pagos']
+      : location.pathname.match(/^\/alegra\/(antiguo|lidera|alianza|prosperar)\/(pagos|registrados|informe)$/);
     if (location.pathname === '/inicio') { loadHome(); return; }
     if (!match) return;
     const [, company, view] = match;
     if (company !== state.company) {
+      COLUMNS = company === 'siesa' ? ALL_COLUMNS.filter(column => !column.nuevo) : ALL_COLUMNS;
+      Object.keys(filters).forEach(key => delete filters[key]);
       clearTimeout(state.polling);
       Object.assign(state, { company, rows: [], dirty: new Set(), job: null, report: null });
       $('#pagosProgreso').hidden = true;

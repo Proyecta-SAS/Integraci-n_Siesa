@@ -82,6 +82,29 @@ def main():
     # La vista local nunca usa credenciales reales de Alegra: cada empresa responde simulada.
     simulated = {}
     app.pagos = AlegraPagos(app.db, api_factory=lambda key: simulated.setdefault(key, SimulatedAlegra()))
+    # «Subir pagos Beta» de Siesa: mismo proceso de validación y envío, con un Siesa simulado.
+    from dataclasses import replace as _replace
+    from siesa_payments.config import RuntimeConfig
+    from siesa_payments.siesa_hub import SiesaResponse
+    from siesa_payments.siesa_hoja import SiesaHoja
+
+    class SimulatedSiesa:
+        count = 0
+        def connection_summary(self):
+            return {'simulado': True}
+        def register_cash_receipt(self, connector_id, payload, key):
+            SimulatedSiesa.count += 1
+            return SiesaResponse(ok=True, status_code=200, data={'simulado': True, 'recibo': f'RC-DEMO-{SimulatedSiesa.count}'}, raw_body='')
+
+    def beta_runtime(send):
+        return _replace(RuntimeConfig.from_env(), dry_run=not send, allow_send=True, send_cooldown_minutes=0,
+                        input_csv=None, sheets_csv_url=None, sheets_writeback_enabled=False,
+                        state_file=state / 'beta-send-state.json', log_file=state / 'beta-audit.jsonl')
+
+    for name in ('SIESA_ID_MEDIO_PAGO_CONSIGNACION', 'SIESA_ID_BANCO', 'SIESA_NRO_CUENTA', 'SIESA_DOCTO_BANCO_CG', 'SIESA_ID_FE'):
+        os.environ.setdefault(name, 'DEMO')
+    app.siesa_hoja = SiesaHoja(app.db, app.pagos, runtime_factory=beta_runtime, client_factory=SimulatedSiesa,
+                               simulated=True, background=False)
     server.APPLICATION = app
     server.inspect_rows = rows
     server.preflight = preflight
