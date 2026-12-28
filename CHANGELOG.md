@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.9 - 2026-12-28
+
+- «Enviar a Alegra» pasa abajo de la hoja, en una barra propia que dice cuántos pagos están listos, los totales de ingresos y egresos, y por qué el botón está apagado.
+- Alegra Antiguo queda desactivada temporalmente: al hacer clic aparece un aviso y no se abren sus páginas.
+
 ## 0.6.8 - 2026-12-28
 
 - «Subir pagos» tiene menú de clic derecho como Google Sheets: cortar, copiar, pegar, insertar filas encima o debajo, eliminar filas, borrar los datos de la fila y filtrar por columna.

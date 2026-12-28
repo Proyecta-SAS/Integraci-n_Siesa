@@ -6,7 +6,7 @@
     <title>Avanzar | Siesa y Alegra</title>
     <link rel="stylesheet" href="/styles.css?v=20261112-login">
     <link rel="stylesheet" href="/portal.css?v=20261222-salir">
-    <link rel="stylesheet" href="/alegra_pagos.css?v=20261228-menu">
+    <link rel="stylesheet" href="/alegra_pagos.css?v=20261228-envio">
     <script src="/embed.js?v=20261201-portal"></script>
   </head>
   <body class="app-ui siesa-ui">
@@ -272,13 +272,19 @@
         <button class="boton boton--plano boton--icono-txt" type="button" id="pagosAlegraBoton" data-send-only data-real-only><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M3 21v-5h5"/></svg><span>Actualizar catálogos desde Alegra</span></button>
         <button class="boton boton--plano boton--icono-txt" type="button" id="pagosImportarBoton" data-send-only><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg><span>Actualizar catálogos desde la hoja</span></button>
       </div>
-      <button class="boton boton--primario boton--icono-txt pagos-acciones__enviar" type="button" id="pagosEnviarBoton" data-send-only>Enviar a Alegra →</button>
     </div>
   </section>
   <p class="alegra-feedback" id="pagosMensaje" role="status">Cargando la hoja…</p>
   <div class="pagos-progreso panel" id="pagosProgreso" hidden><span id="pagosProgresoTexto">Enviando…</span><progress id="pagosProgresoBarra" max="1" value="0"></progress></div>
   <div class="pagos-filtro" id="pagosFiltroBarra" role="status" hidden><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 3H2l8 9.46V19l4 2v-8.54z"/></svg><span id="pagosFiltroTexto"></span><button class="boton boton--plano boton--sm" type="button" id="pagosFiltroQuitar">Quitar filtro</button></div>
   <div class="hoja-wrap" id="pagosHojaWrap"><table class="hoja" id="pagosHoja"><thead></thead><tbody></tbody></table></div>
+  <div class="panel pagos-envio" id="pagosEnvioBarra" data-send-only>
+    <div class="pagos-envio__resumen">
+      <strong id="pagosEnvioTitulo">Ningún pago listo para enviar</strong>
+      <span id="pagosEnvioDetalle">Llena la hoja: cuando una fila diga «Lista», se puede enviar.</span>
+    </div>
+    <button class="boton boton--primario pagos-envio__boton" type="button" id="pagosEnviarBoton" data-send-only><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/></svg><span id="pagosEnviarTexto">Enviar a Alegra</span></button>
+  </div>
   <section class="panel pagos-guia" aria-labelledby="pagosGuiaTitulo">
     <h2 class="pagos-guia__titulo" id="pagosGuiaTitulo">¿Cómo subir pagos?</h2>
     <ol class="pagos-guia__pasos">
@@ -394,6 +400,7 @@
       </footer>
     </div>
     <div class="lateral-fondo" id="sidebarBackdrop" aria-hidden="true"></div>
+<dialog id="alegraDesactivadaDialog" class="alegra-dialog" aria-labelledby="alegraDesactivadaTitulo"><h2 id="alegraDesactivadaTitulo">Alegra Antiguo está desactivada</h2><p>La cuenta contable de <strong>Alegra Antiguo</strong> está desactivada temporalmente. Por ahora no se pueden subir ni consultar pagos de esta empresa.</p><div class="acciones"><button class="boton boton--primario" type="button" id="alegraDesactivadaCerrar">Entendido</button></div></dialog>
 <dialog id="pagosEnviarDialog" class="alegra-dialog" aria-labelledby="pagosEnviarTitulo"><h2 id="pagosEnviarTitulo">Enviar pagos a Alegra</h2><p id="pagosEnviarResumen"></p><p class="campo__nota" id="pagosEnviarNota">Las filas con avisos no se envían. Lo que Alegra confirme sale de la hoja y queda en «Pagos registrados».</p><div class="acciones"><button class="boton boton--plano" type="button" id="pagosEnviarCancelar">Cancelar</button><button class="boton boton--primario" type="button" id="pagosEnviarConfirmar">Sí, enviar</button></div></dialog>
 <dialog id="pagosCuentaDialog" class="alegra-dialog" aria-labelledby="pagosCuentaTitulo"><form method="dialog" id="pagosCuentaForm" novalidate><h2 id="pagosCuentaTitulo">Agregar cuenta contable</h2><p class="campo__nota" id="pagosCuentaEmpresa"></p>
 <label class="campo"><span>Catálogo</span><select name="kind"><option value="concepto">Concepto (cuenta contable)</option><option value="cuenta_bancaria">Cuenta bancaria</option><option value="centro_costos">Centro de costos</option><option value="contacto">Contacto</option></select></label>
@@ -413,8 +420,8 @@
     <script src="/app.js?v=20261112-login"></script>
     <script src="/history.js?v=20261112-login"></script>
     <script src="/users.js?v=20261223-permisos"></script>
-    <script src="/alegra_pagos.js?v=20261228-menu"></script>
-    <script src="/navigation.js?v=20261223-sinmake"></script>
+    <script src="/alegra_pagos.js?v=20261228-envio"></script>
+    <script src="/navigation.js?v=20261228-antiguo"></script>
 
   </body>
 </html>
